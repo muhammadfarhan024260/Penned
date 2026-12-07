@@ -178,7 +178,7 @@ export function layout(doc, cfg, measureCtx) {
   // pens: the writer switches between blue and black; ops carry their own ink
   const PENS = { blue: S.ink, black: S.ink2 || '#1f1f24', primary: S.ink, secondary: S.ink2 || '#1f1f24' };
   const penOf = (v) => (!v ? null : PENS[String(v).toLowerCase()] || (/^#[0-9a-f]{3,8}$/i.test(v) ? v : null));
-  let curInk = null, narrow = false;
+  let curInk = null, narrow = false, pencilRule = false;
   const pushOp = (o) => { if (curInk && !o.ink) o.ink = curInk; page.ops.push(o); };
 
   const ensureLine = () => { if (lineIdx >= linesPerPage) newPage(); };
@@ -202,8 +202,15 @@ export function layout(doc, cfg, measureCtx) {
   // capitals/letters never captured, built from the writer's own strokes the way they print them
   const ALIAS = { I: [['l', 1, 0, 0]], K: [['k', 1.12, 0, 0]], U: [['u', 1.4, 0, 0]], X: [['x', 1.4, 0, 0]], M: [['m', 1.3, 0, 0]],
     N: [['n', 1.35, 0, 0]], j: [['J', 0.85, 0, 0.18]], w: [['u', 1, 0, 0], ['u', 1, 0.62, 0]], W: [['u', 1.35, 0, 0], ['u', 1.35, 0.62, 0]],
-    T: [['l', 1.02, 0.18, 0], ['-', 1.35, 0, -0.55]] };
-  const hasHand = (c) => !!HM.glyphs[c] || (ALIAS[c] && ALIAS[c].every(([b]) => HM.glyphs[b]));
+    T: [['l', 1.02, 0.18, 0], ['-', 1.35, 0, -0.55]],
+    // never written on the pages: assembled from the writer's own strokes
+    G: [['C', 1, 0, 0], ['-', 1.15, 0.52, -0.04], ['l', 0.38, 0.93, 0.01]],
+    H: [['l', 1.05, 0, 0], ['l', 1.05, 1.7, 0], ['-', 1.9, 0.15, -0.1]],
+    '?': [['2', 0.8, 0, -0.2], ['.', 1, 0.25, 0.02]] };
+  // straight pen strokes for symbols that are just lines (in the writer's ink weight)
+  const VEC = new Set(['/', '×', '%']);
+  if (HM && !HM.glyphs.q && HM.glyphs.a) VEC.add('q');
+  const hasHand = (c) => VEC.has(c) || !!HM.glyphs[c] || (ALIAS[c] && ALIAS[c].every(([b]) => HM.glyphs[b]));
   const lastPick = new Map();
   const recentWords = [];
   const missing = new Set();
@@ -218,26 +225,59 @@ export function layout(doc, cfg, measureCtx) {
     const kv = k * S.letterVar;
     const rise = style.sup ? -gap * 0.3 : style.sub ? gap * 0.12 : 0;
     const wRise = tri(rnd) * 0.9 * k + rise;
-    const wTilt = Math.tan((tri(rnd) * 1.2 * kv) * Math.PI / 180);
+    const wTilt = Math.tan((tri(rnd) * 0.35 * kv) * Math.PI / 180);
     const press = 1 - rnd() * 0.08 * S.pressure * k;
     const mk1 = (rec, dx) => ({
       t: 'img', src: rec, u: u * (1 + tri(rnd) * 0.03 * kv), top: rec[4] * HM.pitch,
-      dx, dy: wRise + dx * wTilt + tri(rnd) * 0.25 * kv, rot: tri(rnd) * 0.8 * kv * Math.PI / 180,
+      dx, dy: wRise + dx * wTilt + tri(rnd) * 0.06 * kv, rot: tri(rnd) * 0.8 * kv * Math.PI / 180,
       a: Math.min(1, press + tri(rnd) * 0.04 * k),
     });
-    const variants = HM.words[word];
-    const seen = recentWords.filter((w) => w === word).length;
-    recentWords.push(word); if (recentWords.length > 60) recentWords.shift();
+    // numbers are always written digit by digit (whole-number cuts from the pages carry merged zeros and underlines)
+    // trailing punctuation is never taken from a whole-word cut (cleanup can lose the dot): bare word + the writer's own marks
+    const tm = /^(.*?[^.,:;!?])([.,:;!?]+)$/.exec(word);
+    const stem = tm ? tm[1] : word, tail = tm ? tm[2] : '';
+    const isNum = /^[\d.,%()+\-=\/:]+$/.test(stem);
+    const variants = isNum || (tail && !Array.from(tail).every((c) => HM.glyphs[c])) ? null : HM.words[stem];
+    const seen = recentWords.filter((w) => w === stem).length;
+    recentWords.push(stem); if (recentWords.length > 60) recentWords.shift();
     if (variants && !(variants.length === 1 && seen > 0 && rnd() < 0.6)) {
-      const rec = pick('w:' + word, variants);
-      return { glyphs: [mk1(rec, 0)], width: rec[2] * u, style, sizeMul, decor: style.underline || style.strike ? [{ x0: 0, x1: rec[2] * u, underline: style.underline, strike: style.strike, mul: sizeMul }] : [] };
+      const rec = pick('w:' + stem, variants);
+      const glyphs = [mk1(rec, 0)];
+      let w = rec[2] * u;
+      for (const c of tail) {
+        const pr = pick('g:' + c, HM.glyphs[c]);
+        const g = mk1(pr, w + HM.pitch * u * 0.03); glyphs.push(g);
+        w += HM.pitch * u * 0.03 + (pr[2] - (pr[5] || 0) - (pr[6] || 0)) * g.u;
+      }
+      return { glyphs, width: w, style, sizeMul, decor: style.underline || style.strike ? [{ x0: 0, x1: rec[2] * u, underline: style.underline, strike: style.strike, mul: sizeMul }] : [] };
     }
     if (!Array.from(word).every(hasHand)) return null;
     const glyphs = [];
     let x = 0;
+    const pp = HM.pitch * u;                         // one line pitch, in pt
+    const sw = pp * 0.058 * (0.95 + rnd() * 0.1);    // pen stroke width
+    const ln = (pts, dx) => ({ t: 'ln', pts: pts.map(([a, b]) => [a * pp + tri(rnd) * 0.008 * pp, b * pp + tri(rnd) * 0.008 * pp]), w: sw, a: Math.min(1, press + 0.02), dx, dy: wRise + dx * wTilt });
     for (const ch of word) {
       let adv = 0;
-      if (HM.glyphs[ch]) {
+      if (ch === '/' && !HM.glyphs['/']) {
+        glyphs.push(ln([[0.02, 0.05], [0.17, -0.3], [0.33, -0.68]], x)); adv = 0.36 * pp;
+      } else if (ch === '×' && !HM.glyphs['×']) {
+        glyphs.push(ln([[0.02, -0.1], [0.28, -0.4]], x), ln([[0.03, -0.41], [0.29, -0.09]], x)); adv = 0.32 * pp;
+      } else if (ch === 'q' && !HM.glyphs.q) {
+        // the writer's own a, with a straight descender down its right side
+        const rec = pick('g:a', HM.glyphs.a);
+        const g = mk1(rec, x); glyphs.push(g);
+        const core = (rec[2] - (rec[5] || 0) - (rec[6] || 0)) * g.u;
+        const rx = core / pp - 0.03;
+        glyphs.push(ln([[rx, -0.36], [rx - 0.01, -0.05], [rx - 0.03, 0.3]], x));
+        adv = core;
+      } else if (ch === '%' && !HM.glyphs['%']) {
+        const o = HM.glyphs.o || HM.glyphs['0'];
+        const small = (dx, lift) => { const g = mk1(pick('g:o', o), dx); g.u *= 0.42; g.top = (o[0][4] * HM.pitch + o[0][3]) / 0.42 * 0 + g.top; g.dy += lift * pp; return g; };
+        if (o) { glyphs.push(small(x, -0.36)); glyphs.push(small(x + 0.3 * pp, 0.0)); }
+        glyphs.push(ln([[0.04, 0.03], [0.2, -0.3], [0.36, -0.64]], x + 0.04 * pp));
+        adv = 0.5 * pp;
+      } else if (HM.glyphs[ch]) {
         const rec = pick('g:' + ch, HM.glyphs[ch]);
         const g = mk1(rec, x);
         glyphs.push(g);
@@ -245,7 +285,7 @@ export function layout(doc, cfg, measureCtx) {
       } else {
         // composite: parts placed relative to the first part's width; scale keeps the baseline
         let w0 = 0;
-        for (const [b, sc, ox, oy] of ALIAS[ch]) {
+        for (const [b, sc, ox, oy, rt] of ALIAS[ch]) {
           const rec = pick('g:' + b, HM.glyphs[b]);
           const g = mk1(rec, 0);
           g.u *= sc;
@@ -255,7 +295,8 @@ export function layout(doc, cfg, measureCtx) {
           if (!w0) w0 = core;
           g.dx = x + ox * w0;
           g.dy += oy * gap;
-          adv = Math.max(adv, ox * w0 + core);
+          if (rt) { g.rot = (g.rot || 0) + rt; g.dx += Math.sin(rt) * rec[3] * g.u * 0.1; }
+          adv = Math.max(adv, ox * w0 + core + (rt ? Math.sin(rt) * rec[3] * g.u * 0.55 : 0));
           glyphs.push(g);
         }
       }
@@ -266,6 +307,7 @@ export function layout(doc, cfg, measureCtx) {
     return { glyphs, width: x, style, sizeMul, decor: style.underline || style.strike ? [{ x0: 0, x1: x, underline: style.underline, strike: style.strike, mul: sizeMul }] : [] };
   };
   const shapeWord = (word, style, sizeMul = 1) => {
+    if (HM && (word === 'x' || word === 'X') && S.mathX !== false) word = '×';
     if (HM) {
       const hw = handWord(word, style, sizeMul);
       if (hw) return hw;
@@ -402,14 +444,40 @@ export function layout(doc, cfg, measureCtx) {
   });
   // write a token at x on a line whose baseline is yAt(x)
   const emitTok = (t, x, yAt) => {
+    // a word is written along one straight local line: the line's wander moves whole words, never letters inside one
+    const w_ = Math.max(1, t.width || 0), ya = yAt(x), yb = yAt(x + w_);
+    const ws = Math.max(-0.02, Math.min(0.02, (yb - ya) / w_));
+    const placed = [];
     for (const g of t.glyphs) {
       const gx = x + g.dx;
-      pushOp({ ...g, x: gx, y: yAt(gx) + g.dy });
+      const op = { ...g, x: gx, y: ya + (gx - x) * ws + g.dy };
+      pushOp(op); placed.push(op);
     }
+    const yLine = (px) => ya + (px - x) * ws;     // the word's own straight line
+    // the ink a selection covers: where each placed letter image actually lands
+    const inkBox = (ops) => {
+      let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+      for (const o of ops) {
+        if (o.t !== 'img') continue;
+        const lp = o.src[5] || 0, a0 = o.x - lp * o.u, b0 = o.y + o.top * o.u;
+        x0 = Math.min(x0, a0); x1 = Math.max(x1, a0 + o.src[2] * o.u);
+        y0 = Math.min(y0, b0); y1 = Math.max(y1, b0 + o.src[3] * o.u);
+      }
+      return x1 > x0 ? { x0, x1, y0, y1 } : null;
+    };
     for (const d of t.decor || []) {
       if (d.underline) pushUnderline(x + d.x0, x + d.x1, yAt, d.mul);
-      if (d.strike) pushScribble(x + d.x0, x + d.x1, yAt, d.mul);
-      if (d.whiteout) {
+      if (d.strike) {
+        const box = inkBox(placed.filter((o) => o.x >= x + d.x0 - 1 && o.x <= x + d.x1 + 1));
+        pushScribble(x + d.x0, x + d.x1, box ? yLine : yAt, d.mul, box);
+      }
+      const under = d.whiteout ? placed.filter((o) => o.layer === 'under' && o.t === 'img') : [];
+      const ub = under.length ? inkBox(under) : null;
+      if (ub) {
+        // select the wrong word's ink, grow the selection, fill it with fluid
+        pushOp({ t: 'wo', ink: under.map((o) => ({ src: o.src, x: o.x, y: o.y, u: o.u, top: o.top, rot: o.rot || 0 })),
+          box: ub, R: gap * (0.13 + rnd() * 0.04), seed: (rnd() * 1e9) | 0 });
+      } else if (d.whiteout) {
         const x1 = x + d.x0, x2 = x + d.x1;
         const ym = yAt((x1 + x2) / 2);
         pushOp({ t: 'wo', x1, x2, y: ym, h: fontSize * (0.78 + rnd() * 0.3) * (d.mul || 1), seed: (rnd() * 1e9) | 0 });
@@ -527,12 +595,27 @@ export function layout(doc, cfg, measureCtx) {
     pushOp({ t: 'path', pts, w: 1.0 + S.penWeight, a: 0.92 });
   };
 
-  const pushScribble = (x1, x2, yAt, mul = 1) => {
-    // every cross-out is a little different: scratch, coil, one or two strokes, hatching
-    const h = fontSize * (0.55 + rnd() * 0.15) * mul;
+  const pushScribble = (x1, x2, yAt, mul = 1, box = null) => {
+    // every cross-out is a little different: scratch, coil, hatching, a dense blot; a lone strike-through is rare
+    // with an ink box it covers the word's real ink: from the line up to its tallest letter
+    const h = box ? Math.max(fontSize * 0.45 * mul, (yAt((box.x0 + box.x1) / 2) - box.y0) * (0.92 + rnd() * 0.1)) : fontSize * (0.55 + rnd() * 0.15) * mul;
+    if (box) { x1 = Math.min(x1, box.x0); x2 = Math.max(x2, box.x1); }
+    if (box && HM && HM.scribbles && HM.scribbles.length) {
+      // a real scratch-out, the one whose shape best fits the selection, stretched over it (at most 1.5x out of shape)
+      const L = x1 - 0.8 - rnd() * 1.2, R = x2 + 0.6 + rnd() * 1.6, want = (R - L) / h;
+      const cands = HM.scribbles.map((rec) => [Math.abs(Math.log((rec[2] / rec[3]) / want)) + rnd() * 0.25, rec]).sort((a, b) => a[0] - b[0]);
+      const rec = cands[0][1];
+      const u = h * (1.02 + rnd() * 0.12) / rec[3];
+      let sx = (R - L) / (rec[2] * u);
+      sx = Math.max(1 / 1.5, Math.min(1.5, sx));
+      const mid = (L + R) / 2, yc = yAt(mid) - h * 0.5 + tri(rnd) * h * 0.05;
+      pushOp({ t: 'img', src: rec, u, sx, top: 0, x: mid - rec[2] * u * sx / 2, y: yc - rec[3] * u / 2,
+        rot: tri(rnd) * 0.02, a: 0.95 + rnd() * 0.05 });
+      return;
+    }
     const w = 1.2 + S.penWeight * 1.1 + rnd() * 0.5;
     const pick = rnd();
-    const style = pick < 0.34 ? 'zig' : pick < 0.56 ? 'coil' : pick < 0.78 ? 'strike' : pick < 0.9 ? 'hatch' : 'blot';
+    const style = pick < 0.4 ? 'zig' : pick < 0.68 ? 'coil' : pick < 0.82 ? 'blot' : pick < 0.94 ? 'hatch' : 'strike';
     const len = x2 - x1;
     const L = x1 - 1 - rnd() * 1.5, R = x2 + 0.5 + rnd() * 2;
     if (style === 'zig' || style === 'blot') {
@@ -599,7 +682,8 @@ export function layout(doc, cfg, measureCtx) {
         const py = y1 - uy * o1 + (y2 - y1 + uy * (o1 + o2)) * t + (ux ? lean * t * 0.4 : 0);
         pts.push([px + tri(rnd) * 0.05, py + tri(rnd) * 0.05]);
       }
-      pushOp({ t: 'path', pts, w: 0.95 + S.penWeight * 0.6, a: 0.92, dark: true });
+      pushOp(pencilRule ? { t: 'path', pts, w: 2.3 + rnd() * 0.3, a: 0.86 + rnd() * 0.08, pencil: true, sharp: true }
+        : { t: 'path', pts, w: 0.95 + S.penWeight * 0.6, a: 0.92, dark: true });
       return;
     }
     const over = 1 + rnd() * 3;
@@ -730,7 +814,7 @@ export function layout(doc, cfg, measureCtx) {
     if (!Array.isArray(fr) || fr.length !== ncol) {
       fr = Array.from({ length: ncol }, (_, c) => {
         const lens = [cols[c], ...rows.map((r) => r[c])].map((v) => String(v ?? '').length);
-        return Math.max(10, Math.min(40, Math.max(...lens)));
+        return Math.max(4, Math.min(40, Math.max(...lens))) + 3;
       });
     }
     const sum = fr.reduce((a, v) => a + v, 0);
@@ -740,10 +824,12 @@ export function layout(doc, cfg, measureCtx) {
     const pad = gap * 0.28;
     const aligns = b.align || [];
     // the writer's way: rows sit on the printed rules; only column lines are ruled.
+    // 'pencil' = the writer's register tables: a full grid ruled in dark pencil, a blank row under the header
     // 'ledger' = column dividers only; 'box' = also top line, side borders and a line under the header; 'grid' = every row
-    const frame = b.frame || S.tableStyle || 'ledger';
-    const headerGap = b.headerGap ?? (frame === 'box');
-    const rowLines = b.rowLines ?? (frame === 'grid');
+    const frame = b.frame || S.tableStyle || 'pencil';
+    const pencil = frame === 'pencil';
+    const headerGap = b.headerGap ?? (frame === 'box' || pencil);
+    const rowLines = b.rowLines ?? (frame === 'grid' || pencil);
 
     // a segment = rows drawn on one page; borders drawn per segment
     let segTop = null; // rule index of top border
@@ -758,14 +844,16 @@ export function layout(doc, cfg, measureCtx) {
       const yTop = ruleY(segTop - 1) + gap * 0.12;
       const yBot = ruleY(lineIdx - 1) + gap * 0.05;
       const ruler = frame !== 'grid';
+      pencilRule = pencil;
       if (frame !== 'ledger') pushRuled(cx[0], yTop, cx[ncol], yTop, ruler);
-      if (frame === 'grid') pushRuled(cx[0], yBot, cx[ncol], yBot);
+      if (frame === 'grid' || pencil) pushRuled(cx[0], yBot, cx[ncol], yBot, ruler);
       const c0 = frame === 'ledger' ? 1 : 0, c1 = frame === 'ledger' ? ncol - 1 : ncol;
       for (let c = c0; c <= c1; c++) pushRuled(cx[c], yTop, cx[c], yBot, ruler);
       segRowBounds.forEach((ri, n) => {
         if (ri >= lineIdx - 1) return;
-        if (frame === 'grid' || (frame === 'box' && n === 0)) { const y = ruleY(ri) + gap * 0.05; pushRuled(cx[0], y, cx[ncol], y, ruler); }
+        if (frame === 'grid' || pencil || (frame === 'box' && n === 0)) { const y = ruleY(ri) + gap * 0.05; pushRuled(cx[0], y, cx[ncol], y, ruler); }
       });
+      pencilRule = false;
       segTop = null;
     };
     const writeRow = (cells, isHeader) => {
@@ -802,7 +890,7 @@ export function layout(doc, cfg, measureCtx) {
       narrow = true; writeRow(cols, true); narrow = false;
       curInk = keepInk;
       segRowBounds.push(lineIdx - 1);
-      if (headerGap) { lineIdx++; if (lineIdx >= linesPerPage) { closeSeg(); newPage(); lineIdx = 1; startSeg(); } }
+      if (headerGap) { lineIdx++; if (lineIdx >= linesPerPage) { closeSeg(); newPage(); lineIdx = 1; startSeg(); } else if (pencil) segRowBounds.push(lineIdx - 1); }
     }
     rows.forEach((r, i) => {
       narrow = true; writeRow(r, false); narrow = false;
@@ -933,7 +1021,74 @@ function showThrough(fc, ink, W, H, r, amt) {
 
 let _whiteImg = null, _whiteRecs = null;
 export function setWhiteAtlas(img, recs) { _whiteImg = img; _whiteRecs = recs && recs.length ? recs : null; }
+function drawWhiteoutInk(c, o, photo) {
+  // fluid laid over a selection: the wrong word's own ink, grown by R, closed and softened
+  const r = mulberry32(o.seed);
+  const { x0, x1, y0, y1 } = o.box, R = o.R, pad = R * 2 + 2;
+  const bw = x1 - x0 + pad * 2, bh = y1 - y0 + pad * 2;
+  const cw = Math.ceil(bw * SCALE), chh = Math.ceil(bh * SCALE);
+  const ink = mk(cw, chh), ic = ink.getContext('2d');
+  ic.scale(SCALE, SCALE); ic.translate(pad - x0, pad - y0);
+  for (const g of o.ink) {
+    const [sx, sy, sw, sh] = g.src, lp = g.src[5] || 0;
+    ic.save(); ic.translate(g.x - lp * g.u, g.y); if (g.rot) ic.rotate(g.rot);
+    ic.drawImage(_handImg, sx, sy, sw, sh, 0, g.top * g.u, sw * g.u, sh * g.u);
+    ic.restore();
+  }
+  // grow: stamp the ink around two rings, then a horizontal bridge so letter gaps close
+  const m = mk(cw, chh), mc = m.getContext('2d');
+  for (const rr of [R, R * 0.55]) for (let i = 0; i < 14; i++) {
+    const an = i / 14 * Math.PI * 2;
+    mc.drawImage(ink, Math.cos(an) * rr * SCALE, Math.sin(an) * rr * SCALE * 0.9);
+  }
+  for (const dx of [-0.6, 0.6]) mc.drawImage(m, dx * R * SCALE, 0);
+  // the body: a whole fluid patch whose shape fits the selection, stretched to cover it
+  const patches = _whiteRecs ? _whiteRecs.filter((q) => q[4]) : [];
+  if (_whiteImg && patches.length) {
+    const tw = x1 - x0 + R * 1.6, th = y1 - y0 + R * 1.2, want = tw / th;
+    const rec = patches.map((q) => [Math.abs(Math.log((q[2] / q[3]) / want)) + r() * 0.2, q]).sort((a, b) => a[0] - b[0])[0][1];
+    const [sx, sy, sw, sh] = rec;
+    let dw = tw * (1.04 + r() * 0.06), dh = th * (1.0 + r() * 0.1);
+    const nat = sw / sh;
+    if (dw / dh > nat * 1.5) dh = dw / (nat * 1.5);
+    if (dw / dh < nat / 1.5) dw = dh * nat / 1.5;
+    const cx = (x0 + x1) / 2 - x0 + pad, cy = (y0 + y1) / 2 - y0 + pad;
+    mc.save(); mc.translate(cx * SCALE, cy * SCALE); if (r() < 0.5) mc.scale(-1, 1); if (r() < 0.3) mc.scale(1, -1);
+    mc.drawImage(_whiteImg, sx, sy, sw, sh, -dw / 2 * SCALE, -dh / 2 * SCALE, dw * SCALE, dh * SCALE);
+    mc.restore();
+  }
+  // one of the writer's real dabs at each end gives the patch an organic outline
+  if (_whiteImg && _whiteRecs && !patches.length) for (const end of [0, 1]) {
+    if (r() < 0.35) continue;
+    const [sx, sy, sw, sh] = _whiteRecs[Math.floor(r() * _whiteRecs.length)];
+    const dh = (y1 - y0) * (0.55 + r() * 0.3), dw = Math.min(dh * sw / sh, (x1 - x0) * 0.45);
+    const cx = (end ? x1 - dw * 0.35 : x0 + dw * 0.35) - x0 + pad, cy = (y0 + y1) / 2 + tri(r) * (y1 - y0) * 0.12 - y0 + pad;
+    mc.drawImage(_whiteImg, sx, sy, sw, sh, (cx - dw / 2) * SCALE, (cy - dh / 2) * SCALE, dw * SCALE, dh * SCALE);
+  }
+  // soften the rim, keep the core solid
+  const s = mk(cw, chh), sc = s.getContext('2d');
+  sc.filter = `blur(${(R * 0.35 * SCALE).toFixed(2)}px)`;
+  sc.drawImage(m, 0, 0); sc.filter = 'none';
+  sc.drawImage(m, 0, 0); sc.drawImage(s, 0, 0);
+  sc.globalCompositeOperation = 'source-in';
+  sc.fillStyle = `rgb(${247 + Math.round(r() * 6)},${245 + Math.round(r() * 6)},${238 + Math.round(r() * 8)})`;
+  sc.fillRect(0, 0, cw, chh);
+  sc.globalCompositeOperation = 'source-atop';
+  sc.lineCap = 'round';
+  for (let i = 0; i < 6; i++) {
+    const y = (pad + (y1 - y0) * r()) * SCALE;
+    sc.strokeStyle = r() < 0.45 ? 'rgba(255,255,255,0.7)' : 'rgba(190,186,176,0.16)';
+    sc.lineWidth = (0.4 + r() * 1.1) * SCALE;
+    sc.beginPath(); sc.moveTo(0, y); sc.bezierCurveTo(cw * 0.3, y + tri(r) * 3 * SCALE, cw * 0.7, y + tri(r) * 3 * SCALE, cw, y + tri(r) * 2 * SCALE); sc.stroke();
+  }
+  c.save();
+  if (photo) { c.shadowColor = 'rgba(40,30,20,0.22)'; c.shadowBlur = 1.1 * SCALE; c.shadowOffsetY = 0.4 * SCALE; }
+  c.globalAlpha = 0.97 + r() * 0.03;
+  c.drawImage(s, (x0 - pad) * SCALE, (y0 - pad) * SCALE);
+  c.restore();
+}
 function drawWhiteout(c, o, photo) {
+  if (o.ink && _handImg) return drawWhiteoutInk(c, o, photo);
   const r = mulberry32(o.seed);
   const x1 = o.x1, x2 = o.x2;
   const yT = o.y - o.h * (0.8 + r() * 0.2), yB = o.y + o.h * (0.18 + r() * 0.22);
@@ -1058,6 +1213,13 @@ export function drawOps(ic, ops, family, ink) {
     const opInk = op.ink || baseInk;
     const rgb = rgbOf(opInk);
     ic.fillStyle = opInk; ic.strokeStyle = opInk;
+    if (op.t === 'ln') {
+      ic.save(); ic.translate(op.x, op.y);
+      ic.globalAlpha = op.a; ic.lineWidth = op.w; ic.lineCap = 'round'; ic.lineJoin = 'round';
+      ic.beginPath(); op.pts.forEach(([a, b], i) => (i ? ic.lineTo(a, b) : ic.moveTo(a, b))); ic.stroke();
+      ic.restore();
+      continue;
+    }
     if (op.t === 'img') {
       const atlas = tintedAtlas(opInk);
       if (!atlas) continue;
@@ -1067,7 +1229,7 @@ export function drawOps(ic, ops, family, ink) {
       ic.translate(op.x - lp * op.u, op.y);
       if (op.rot) ic.rotate(op.rot);
       ic.globalAlpha = op.a;
-      ic.drawImage(atlas, sx, sy, sw, sh, 0, op.top * op.u, sw * op.u, sh * op.u);
+      ic.drawImage(atlas, sx, sy, sw, sh, 0, op.top * op.u, sw * op.u * (op.sx || 1), sh * op.u);
       ic.restore();
       continue;
     }
@@ -1136,6 +1298,57 @@ export function drawOps(ic, ops, family, ink) {
       ic.globalAlpha = op.a;
       ic.lineWidth = op.w * 0.55;
       if (op.dark && rulePen) ic.strokeStyle = rulePen;
+      if (op.pencil) {
+        // graphite ruled along a ruler: pressure swells and fades along the line, the lead skips on the
+        // paper's tooth, the ends land and lift lightly, and parts are sometimes gone over twice
+        const p = op.pts, rr = mulberry32(Math.round(p[0][0] * 7 + p[0][1] * 13 + p[p.length - 1][0] * 3));
+        const seg = [], cum = [0];
+        for (let i = 1; i < p.length; i++) { seg.push([p[i - 1], p[i]]); cum.push(cum[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); }
+        const L = cum[cum.length - 1] || 1;
+        const at = (d) => {
+          let i = 1; while (i < cum.length - 1 && cum[i] < d) i++;
+          const t = (d - cum[i - 1]) / Math.max(1e-6, cum[i] - cum[i - 1]);
+          return [p[i - 1][0] + (p[i][0] - p[i - 1][0]) * t, p[i - 1][1] + (p[i][1] - p[i - 1][1]) * t];
+        };
+        const nx = -(p[p.length - 1][1] - p[0][1]) / L, ny = (p[p.length - 1][0] - p[0][0]) / L;   // unit normal
+        // slow pressure: a few long waves; ends land and lift
+        const waves = [0, 1, 2].map(() => [0.6 + rr() * 2.6, rr() * 6.28, 0.1 + rr() * 0.12]);
+        const ramp0 = 6 + rr() * 22, ramp1 = 8 + rr() * 30;
+        const press = (d) => {
+          let v = 0.86;
+          for (const [f, ph, amp] of waves) v += Math.sin(d / L * f * 6.28 + ph) * amp;
+          v *= Math.min(1, 0.35 + 0.65 * d / ramp0) * Math.min(1, 0.3 + 0.7 * (L - d) / ramp1);
+          return Math.max(0.25, Math.min(1.15, v));
+        };
+        // a few short skips where the lead barely touches
+        const skips = []; for (let i = 0, n = Math.floor(rr() * 3.2 * L / 600); i < n; i++) { const c = rr() * L; skips.push([c, 3 + rr() * 14]); }
+        const skip = (d) => { let m = 1; for (const [c, r] of skips) { const q = Math.abs(d - c) / r; if (q < 1) m = Math.min(m, 0.35 + 0.65 * q * q); } return m; };
+        const pass = (d0, d1, off, aMul) => {
+          const step = 2.2;
+          let prev = at(d0);
+          ic.lineCap = 'butt';
+          for (let d = d0 + step; d <= d1 + 1e-6; d += step) {
+            const q = at(Math.min(d, d1)), pr = press(d) * skip(d);
+            const g = 0.72 + rr() * 0.28;                       // paper tooth
+            const j = (rr() - 0.5) * 0.22;                      // edge wobble
+            const ox = nx * (off + j), oy = ny * (off + j);
+            ic.globalAlpha = op.a * aMul * pr * g * 0.38;
+            ic.strokeStyle = '#4c4c53'; ic.lineWidth = op.w * (0.52 + pr * 0.22);
+            ic.beginPath(); ic.moveTo(prev[0] + ox, prev[1] + oy); ic.lineTo(q[0] + ox, q[1] + oy); ic.stroke();
+            ic.globalAlpha = op.a * aMul * Math.min(1, pr * g * 1.05);
+            ic.strokeStyle = '#303036'; ic.lineWidth = op.w * (0.22 + pr * 0.2);
+            ic.beginPath(); ic.moveTo(prev[0] + ox, prev[1] + oy); ic.lineTo(q[0] + ox, q[1] + oy); ic.stroke();
+            prev = q;
+          }
+        };
+        pass(0, L, 0, 1);
+        if (rr() < 0.4) {   // gone over again for part of its length, a hair off the first pass
+          const a0 = rr() * L * 0.6, a1 = Math.min(L, a0 + L * (0.2 + rr() * 0.5));
+          pass(a0, a1, (rr() < 0.5 ? -1 : 1) * (0.35 + rr() * 0.5), 0.55);
+        }
+        ic.restore();
+        continue;
+      }
       ic.beginPath();
       const p = op.pts;
       ic.moveTo(p[0][0], p[0][1]);

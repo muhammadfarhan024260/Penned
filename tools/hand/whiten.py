@@ -33,16 +33,22 @@ for mp in sorted(glob.glob(os.path.join(W, 'p*_meta.json'))):
         k = P / pitch
         im = cv2.resize((crop * 255).astype(np.uint8), (max(1, int(bw * k)), max(1, int(bh * k))), interpolation=cv2.INTER_AREA)
         items.append(im)
-items.sort(key=lambda a: -a.shape[0])
+gen_ = []   # generated correction-fluid patches (ingest_corr.py): whole patch shapes
+_cj = os.path.join(W, 'gen', 'corr', 'corr.json')
+if os.path.exists(_cj):
+    for o in json.load(open(_cj)):
+        if o['kind'] == 'whitener': gen_.append(cv2.imread(os.path.join(W, 'gen', 'corr', o['file']), cv2.IMREAD_GRAYSCALE))
+items = [(im, 0) for im in items] + [(im, 1) for im in gen_]
+items.sort(key=lambda a: -a[0].shape[0])
 AW = 1024; x = y = rh = 0; pos = []
-for im in items:
+for im, _ in items:
     h_, w_ = im.shape
     if x + w_ + 2 > AW: x = 0; y += rh + 2; rh = 0
     pos.append((x, y)); x += w_ + 2; rh = max(rh, h_)
 atlas = np.zeros((y + rh + 2, AW, 4), np.uint8)
 recs = []
-for im, (px, py) in zip(items, pos):
-    h_, w_ = im.shape; atlas[py:py + h_, px:px + w_, 3] = im; recs.append([px, py, w_, h_])
+for (im, gflag), (px, py) in zip(items, pos):
+    h_, w_ = im.shape; atlas[py:py + h_, px:px + w_, 3] = im; recs.append([px, py, w_, h_] + ([1] if gflag else []))
 cv2.imwrite(os.path.join(OUT, 'white.png'), atlas)
 meta = json.load(open(os.path.join(OUT, 'hand.json'))); meta['whiteouts'] = recs
 json.dump(meta, open(os.path.join(OUT, 'hand.json'), 'w'), separators=(',', ':'))

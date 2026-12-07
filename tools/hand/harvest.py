@@ -5,7 +5,7 @@ import cv2, numpy as np
 
 H = os.path.dirname(os.path.abspath(__file__))
 W = os.path.join(H, 'work')
-OUT = os.path.join(H, '..', '..', 'public', 'hand')
+OUT = os.environ.get('PENNED_OUT') or os.path.join(H, '..', '..', 'public', 'hand')
 os.makedirs(OUT, exist_ok=True)
 P = 72  # atlas pixels per rule pitch
 
@@ -36,6 +36,13 @@ def cut(ink, lab, comps, box):
 
 glyph_items, word_items, gaps = [], [], []
 skipped = collections.Counter()
+# the writer's size drifts page to page: bring every page to their typical letter height
+import collections as _c
+_ph = _c.defaultdict(list)
+for w in words: _ph[w['page']].append((w['y2'] - w['y1']) / w['pitch'])
+_med = float(np.median([np.median(v) for v in _ph.values()]))
+PF = {pg: float(np.clip(_med / np.median(v), 0.8, 1.25)) for pg, v in _ph.items()}
+print('page size factors', {k: round(v, 2) for k, v in PF.items()})
 for w in words:
     t = labels.get(w['id'])
     if not t or t in ('?', '#'): continue
@@ -77,10 +84,17 @@ for w in words:
     if not st: continue
     box = (max(0, min(s['x1'] for s in st) - 2), max(0, min(s['y1'] for s in st) - 2), max(s['x2'] for s in st) + 2, max(s['y2'] for s in st) + 2)
     if (white[box[1]:box[3], box[0]:box[2]] > 0).mean() > 0.03: skipped['whitener'] += 1; continue
-    k = P / pitch
+    pf = PF.get(w['page'], 1.0)
+    k = P / pitch * pf
     def norm(a): return cv2.resize(a, (max(1, round(a.shape[1] * k)), max(1, round(a.shape[0] * k))), interpolation=cv2.INTER_AREA)
     # whole word (or phrase) sprite
     wimg = cut(ink, lab, [s['c'] for s in st], box)
+    # the writing's own baseline: bottom of the dense letter band (descenders are thin, so they drop out)
+    rc_ = (wimg > 60).sum(1).astype(float)
+    if rc_.max() > 0:
+        dense = np.nonzero(rc_ >= rc_.max() * 0.35)[0]
+        wb = box[1] + dense.max() + 1
+        base = float(np.clip(wb, w['base'] - pitch * 0.45, w['base'] + pitch * 0.1))
     if not any(c in t for c in '-=_'):
         # trim an underline joined to the first/last letter: edge columns whose only ink is a thin low band
         on = wimg > 60
@@ -113,7 +127,7 @@ for w in words:
         if rc: wimg[:, wimg.shape[1] - rc:] = 0
         nz = np.nonzero((wimg > 0).any(0))[0]
         if len(nz): wimg = wimg[:, nz.min():nz.max() + 1]; box = (box[0] + nz.min(), box[1], box[0] + nz.max() + 1, box[3])
-    cutrow = int(base - box[1] + pitch * 0.06)
+    cutrow = int(base - box[1] + pitch * 0.14)
     if not any(c in t for c in 'gjpqyf(),;_Q') and 0 < cutrow < wimg.shape[0]:
         wimg[cutrow:] = 0          # nothing of a word without descenders hangs below the line: it is underline
     elif 0 < cutrow < wimg.shape[0]:
@@ -137,7 +151,7 @@ for w in words:
     desc = any(c in t for c in 'gjpqy')
     clipped = desc and (box[3] - base) < pitch * 0.22   # descender lost to a removed rule
     if rowfill < 0.62 and not clipped and wimg.any() and not underlined:
-        word_items.append(dict(text=t, img=norm(wimg), top=(box[1] - base) / pitch))
+        _wi = norm(wimg); word_items.append(dict(text=t, img=_wi, top=(box[1] - base) / pitch * pf, key='w' + __import__('hashlib').md5(_wi.tobytes()).hexdigest()[:10]))
     else: skipped['ruled/clipped'] = skipped.get('ruled/clipped', 0) + 1
     # letters: merge components that overlap horizontally (dots, crossbars, accents)
     st.sort(key=lambda s: s['x1'])
@@ -151,6 +165,12 @@ for w in words:
                 c['cs'].append(s['c']); c['x1'] = min(c['x1'], s['x1']); c['x2'] = max(c['x2'], s['x2']); c['y1'] = min(c['y1'], s['y1']); c['y2'] = max(c['y2'], s['y2']); c['a'] += s['a']
                 continue
         cl.append(dict(s, cs=[s['c']]))
+    # capitals that start a word and stand apart from the next letter: take them as they are
+    if t[0] in 'IYLTGHNMW' and cl and (cl[0]['x2'] - cl[0]['x1']) < pitch * 0.5 and len(cl) > 1 and cl[1]['x1'] - cl[0]['x2'] > 1:
+        c0 = cl[0]; b0 = (max(0, c0['x1'] - 2), max(0, c0['y1'] - 2), c0['x2'] + 2, c0['y2'] + 2)
+        pf_ = PF.get(w['page'], 1.0)
+        glyph_items.append(dict(ch=t[0], img=cv2.resize(cut(ink, lab, c0['cs'], b0), None, fx=P / pitch * pf_, fy=P / pitch * pf_, interpolation=cv2.INTER_AREA),
+                                top=(b0[1] - base) / pitch * pf_, cut=False, lp=0, rp=0, first=True, cap=True))
     chars = [ch for ch in t if not ch.isspace()]
     n, m_ = len(chars), len(cl)
     if m_ > n or n == 0: skipped['count'] += 1; continue
@@ -198,8 +218,8 @@ for w in words:
         lp = xa - b[0] if cl_ else 0; rp = b[2] - xb if cr_ else 0
         if lp: a_[:, :lp] *= np.linspace(0, 1, lp, endpoint=False)[None, :]
         if rp: a_[:, a_.shape[1] - rp:] *= np.linspace(1, 0, rp)[None, :]
-        k_ = P / pitch
-        glyph_items.append(dict(ch=ch, img=norm(a_.astype(np.uint8)), top=(b[1] - base) / pitch, cut=wascut, lp=round(lp * k_), rp=round(rp * k_), first=(i == 0 and not wascut and (ch.isupper() or ch in '/%#?'))))
+        k_ = P / pitch * pf
+        glyph_items.append(dict(ch=ch, img=norm(a_.astype(np.uint8)), top=(b[1] - base) / pitch * pf, cut=wascut, lp=round(lp * k_), rp=round(rp * k_), first=(i == 0 and not wascut and (ch.isupper() or ch in '/%#?'))))
         if i + 1 < len(pieces) and pieces[i + 1] and ' ' not in t:
             gaps.append((pieces[i + 1][1] - xb) / pitch)
 
@@ -233,6 +253,49 @@ for ch in set(g['ch'] for g in orig):
     if have[ch] >= 6: continue
     cand = sorted([(sc + (2 if not g.get('cut') else 0), k) for k, (g, sc) in enumerate(zip(orig, score)) if g['ch'] == ch and ok(g) and (sc >= 2 or g.get('first'))], reverse=True)
     for _, k in cand[:6 - have[ch]]: glyph_items.append(orig[k])
+import hashlib as _hl
+_rawkey = lambda g_: _hl.md5(g_['img'].tobytes()).hexdigest()[:10]
+acck = set(json.load(open(os.path.join(H, 'accept_keys.json')))) if os.path.exists(os.path.join(H, 'accept_keys.json')) else set()
+_in = set(id(g_) for g_ in glyph_items)
+glyph_items += [g_ for g_ in orig if _rawkey(g_) in acck and id(g_) not in _in]
+for g_ in orig:
+    if _rawkey(g_) in acck: g_['picked'] = True
+# candidate sheets: every sample of every character, large, on its baseline; kept ones framed
+from PIL import Image as _I, ImageDraw as _D, ImageFont as _F
+_kept = set(id(g_) for g_ in glyph_items)
+_byall = collections.defaultdict(list)
+for g_, sc in zip(orig, score): _byall[g_['ch']].append((sc + (4 if not g_.get('cut') else 0), g_))
+_idx = {}
+_chars = sorted(_byall)
+CW, CH, PER = 84, 132, 6
+_f = _F.truetype('arial.ttf', 13); _fb = _F.truetype('arial.ttf', 26)
+for sh in range(0, len(_chars), PER):
+    grp = _chars[sh:sh + PER]
+    rows_ = []
+    for ch in grp:
+        lst = [g_ for _, g_ in sorted(_byall[ch], key=lambda t_: -t_[0])][:48]
+        _idx[ch] = [_rawkey(g_) for g_ in lst]
+        rows_.append((ch, lst))
+    nr = sum((len(l) + 15) // 16 for _, l in rows_)
+    im = _I.new('L', (CW * 17, CH * nr), 255); d = _D.Draw(im)
+    r = 0
+    for ch, lst in rows_:
+        for i, g_ in enumerate(lst):
+            rr, cc = r + i // 16, 1 + i % 16
+            x0, y0 = cc * CW, rr * CH
+            base_y = y0 + 92
+            d.line((x0 + 2, base_y, x0 + CW - 2, base_y), fill=200)
+            g_im = _I.fromarray(255 - g_['img'])
+            sc_ = min(1.0, (CW - 6) / g_im.width, (CH - 20) / g_im.height)
+            if sc_ < 1: g_im = g_im.resize((max(1, int(g_im.width * sc_)), max(1, int(g_im.height * sc_))))
+            ty = int(base_y + g_['top'] * 72 * sc_)
+            im.paste(g_im, (x0 + 3, max(y0 + 14, min(ty, y0 + CH - g_im.height))))
+            d.text((x0 + 2, y0), str(i) + ('c' if g_.get('cut') else ''), fill=90, font=_f)
+            if id(g_) in _kept: d.rectangle((x0, y0, x0 + CW - 1, y0 + CH - 1), outline=0, width=2)
+        d.text((8, r * CH + 40), ch, fill=0, font=_fb)
+        r += (len(lst) + 15) // 16
+    im.save(os.path.join(W, f'cand_{sh // PER:02d}.png'))
+json.dump(_idx, open(os.path.join(W, 'cand_index.json'), 'w'))
 print('letters kept', len(glyph_items), 'of', len(orig))
 # keep the 30 most consistent samples per character, then apply manual rejects from review
 sc_of = {id(g): sc + (4 if not g.get('cut') else 0) for g, sc in zip(orig, score)}
@@ -242,16 +305,109 @@ rej = {}
 glyph_items = []
 review = []
 import hashlib
-gkey = lambda g_: hashlib.md5(g_['img'].tobytes()).hexdigest()[:10]
+gkey = lambda g_: g_.get('key') or hashlib.md5(g_['img'].tobytes()).hexdigest()[:10]
 rejk = set(json.load(open(os.path.join(H, 'reject_keys.json')))) if os.path.exists(os.path.join(H, 'reject_keys.json')) else set()
 # a letter sliced out of joined writing can lose a stroke (n -> r, b -> t): use whole letters when there are enough
 for ch in list(byc):
+    for g_ in byc[ch]: g_['key'] = gkey(g_)
     byc[ch] = [g_ for g_ in byc[ch] if gkey(g_) not in rejk]
-    whole = [g_ for g_ in byc[ch] if not g_.get('cut')]
+    whole = [g_ for g_ in byc[ch] if not g_.get('cut') or g_.get('picked')]
     if len(whole) >= 3: byc[ch] = whole
+# generated practice samples (ingest_gen.py): only approved ones, or all of them for a preview build
+_gj = os.path.join(W, 'gen', 'gen.json')
+if os.path.exists(_gj):
+    _acc = set(json.load(open(os.path.join(H, 'gen_accept.json')))) if os.path.exists(os.path.join(H, 'gen_accept.json')) else set()
+    _all = os.environ.get('PENNED_GEN') == 'all'
+    for o in json.load(open(_gj, encoding='utf8')):
+        if not (_all or o['key'] in _acc) or o['key'] in rejk: continue
+        gi = cv2.imread(os.path.join(W, 'gen', o['file']), cv2.IMREAD_GRAYSCALE)
+        g_ = dict(ch=o['ch'], img=gi, top=o['top'], lp=0, rp=0, key=o['key'], gen=True)
+        sc_of[id(g_)] = -1          # the writer's own samples rank first
+        byc[o['ch']].append(g_)
+# even out each letter: same height as its typical sample (keeps the bottom line), same ink darkness
+def clean_ink(img):
+    strong = (img > 90).astype(np.uint8)
+    near = cv2.dilate(strong, np.ones((5, 5), np.uint8)) > 0
+    out = img.copy(); out[~near] = 0; out[out < 28] = 0
+    # drop tiny islands (specks, rule residue)
+    n_, lab_, st_, _ = cv2.connectedComponentsWithStats((out > 0).astype(np.uint8))
+    big = st_[1:, 4].max() if n_ > 1 else 0
+    for j in range(1, n_):
+        if st_[j, 4] < max(12, big * 0.03): out[lab_ == j] = 0
+    return out
+def even_ink(img):
+    img = clean_ink(img)
+    v = img[img > 30]
+    if len(v) < 20: return img
+    k_ = 235.0 / max(60.0, np.percentile(v, 90))
+    return np.clip(img.astype(np.float32) * k_, 0, 255).astype(np.uint8)
+# a letter keeps only its own strokes: stray dots/full stops that rode along are dropped
+MULTI = set('ij:;=%?!".,&' + "'" + chr(247))
+def own_strokes(img):
+    n_, lab_, st_, _ = cv2.connectedComponentsWithStats((img > 40).astype(np.uint8))
+    if n_ <= 2: return img
+    big = st_[1:, 4].max()
+    keep = np.zeros(n_, bool); keep[0] = True
+    for j in range(1, n_): keep[j] = st_[j, 4] >= big * 0.22
+    out = img.copy(); out[~keep[lab_]] = 0
+    return out
+for ch in list(byc):
+    if ch not in MULTI:
+        for g_ in byc[ch]: g_['img'] = own_strokes(g_['img'])
+for ch in list(byc):
+    hs = [g_['img'].shape[0] for g_ in byc[ch]]
+    mh = float(np.median(hs)) if hs else 0
+    for g_ in byc[ch]:
+        g_['img'] = even_ink(g_['img'])
+        h0 = g_['img'].shape[0]
+        f = float(np.clip(mh / h0, 0.85, 1.18)) if h0 else 1
+        if abs(f - 1) > 0.04:
+            bottom = g_['top'] + h0 / P
+            im = g_['img']
+            g_['img'] = cv2.resize(im, (max(1, round(im.shape[1] * f)), max(1, round(h0 * f))), interpolation=cv2.INTER_AREA)
+            g_['top'] = bottom - g_['img'].shape[0] / P
+            g_['lp'] = round(g_.get('lp', 0) * f); g_['rp'] = round(g_.get('rp', 0) * f)
+# letters of one height class share one size (a short c beside a tall s reads as letters drifting off the line)
+for grp_ in ('acemnorsuvwxz', 'bdhlt'):
+    meds_ = {c: float(np.median([g_['img'].shape[0] for g_ in byc[c]])) for c in grp_ if byc.get(c)}
+    if len(meds_) < 3: continue
+    tgt_ = float(np.median(list(meds_.values())))
+    for c, mh_ in meds_.items():
+        f = (tgt_ / mh_) ** 0.7
+        if abs(f - 1) < 0.03: continue
+        for g_ in byc[c]:
+            im = g_['img']; bottom = g_['top'] + im.shape[0] / P
+            g_['img'] = cv2.resize(im, (max(1, round(im.shape[1] * f)), max(1, round(im.shape[0] * f))), interpolation=cv2.INTER_AREA)
+            g_['top'] = bottom - g_['img'].shape[0] / P
+            g_['lp'] = round(g_.get('lp', 0) * f); g_['rp'] = round(g_.get('rp', 0) * f)
+# every sample of a letter sits on the same line: its bottom goes to the letter's typical bottom
+for ch in list(byc):
+    bots = [g_['top'] + g_['img'].shape[0] / P for g_ in byc[ch]]
+    if not bots: continue
+    mb_ = float(np.median(bots))
+    if ch.isalnum() and ch not in 'gjpqyJQ': mb_ = 0.02     # sits on the line
+    if ch in ',;':   # a comma hangs from the line: short tick, mostly below it
+        for g_ in byc[ch]:
+            im = g_['img']; f = min(1.0, 0.2 * P / max(1, im.shape[0]))
+            if f < 1: g_['img'] = cv2.resize(im, (max(1, round(im.shape[1] * f)), max(1, round(im.shape[0] * f))), interpolation=cv2.INTER_AREA)
+        mb_ = 0.13 if ch == ',' else mb_
+    for g_ in byc[ch]:
+        g_['top'] = mb_ - g_['img'].shape[0] / P
+# the multiplication sign: about 60% of a digit's height, centred on the digits' middle
+if byc.get('×'):
+    _dh = float(np.median([g_['img'].shape[0] for d_ in '0123456789' for g_ in byc.get(d_, [])])) / P
+    for g_ in byc['×']:
+        im = g_['img']; f = (_dh * 0.6 * P) / max(1, im.shape[0])
+        g_['img'] = cv2.resize(im, (max(1, round(im.shape[1] * f)), max(1, round(im.shape[0] * f))), interpolation=cv2.INTER_AREA)
+        g_['top'] = -0.02 - _dh / 2 - g_['img'].shape[0] / P / 2
+word_items = [dict(x, img=even_ink(x['img'])) for x in word_items]
 for ch in sorted(byc):
     lst = sorted(byc[ch], key=lambda g_: -sc_of[id(g_)])[:30]
     lst = [g_ for g_ in sorted(byc[ch], key=lambda g_: -sc_of[id(g_)]) if gkey(g_) not in rejk][:30]
+    # a sample far shorter than its siblings is a cut-off piece (e.g. a p with no stem), not a whole letter
+    if ch.isalnum() and len(lst) >= 4:
+        mh_ = float(np.median([g_['img'].shape[0] for g_ in lst]))
+        lst = [g_ for g_ in lst if g_['img'].shape[0] >= mh_ * 0.78]
     review.append((ch, lst))
     glyph_items += lst
 # review sheet: every kept sample, numbered
@@ -270,8 +426,19 @@ json.dump({ch: [gkey(g_) for g_ in lst] for ch, lst in review}, open(os.path.joi
 for k_ in range(0, len(review), 14):
     sheet.crop((0, k_ * chh, sheet.width, min(sheet.height, (k_ + 14) * chh))).save(os.path.join(W, f'review_{k_ // 14}.png'))
 
+word_items = [x for x in word_items if x.get('key') not in rejk]
+import re as _re
+word_items = [x for x in word_items if not _re.fullmatch(r"[\d.,%()+\-=/:]+", x['text'])]   # numbers are built from single digits
+# whole-word samples are single clean words only: phrases (two words cut as one) and words carrying brackets or symbols are built letter by letter
+word_items = [x for x in word_items if _re.fullmatch(r"[A-Za-z][A-Za-z'\-]*[.,:;]?", x['text'])]
 # shelf-pack everything into one atlas
 items = [('g', g) for g in glyph_items] + [('w', x) for x in word_items]
+# pen scratch-outs (ingest_corr.py): drawn in the same ink as the writing, so they live in this atlas
+_cj = os.path.join(W, 'gen', 'corr', 'corr.json')
+if os.path.exists(_cj):
+    for o in json.load(open(_cj)):
+        if o['kind'] == 'scribble':
+            items.append(('s', dict(img=cv2.imread(os.path.join(W, 'gen', 'corr', o['file']), cv2.IMREAD_GRAYSCALE), top=o['top'])))
 items.sort(key=lambda it: -it[1]['img'].shape[0])
 AW = 2048; x = y = rowh = 0; placed = []
 for kind, it in items:
@@ -281,17 +448,23 @@ for kind, it in items:
 AH = y + rowh + 2
 atlas = np.zeros((AH, AW), np.uint8)
 glyphs, wordmap = collections.defaultdict(list), collections.defaultdict(list)
+scribbles = []
+sheet_idx = {'glyphs': collections.defaultdict(list), 'words': collections.defaultdict(list)}
 for kind, it, px, py in placed:
+    if kind == 's':
+        h, w_ = it['img'].shape; atlas[py:py + h, px:px + w_] = it['img']; scribbles.append([px, py, w_, h, round(it['top'], 4)]); continue
+    sheet_idx['glyphs' if kind == 'g' else 'words'][it['ch'] if kind == 'g' else it['text']].append(it.get('key') or gkey(it))
     h, w_ = it['img'].shape
     atlas[py:py + h, px:px + w_] = it['img']
-    rec = [px, py, w_, h, round(it['top'], 4)] + ([it.get('lp', 0), it.get('rp', 0)] if kind == 'g' else [])
+    rec = [px, py, w_, h, round(it['top'], 4)] + ([it.get('lp', 0), it.get('rp', 0)] + ([1] if it.get('gen') else []) if kind == 'g' else [])
     (glyphs[it['ch']] if kind == 'g' else wordmap[it['text']]).append(rec)
 rgba = np.zeros((AH, AW, 4), np.uint8); rgba[..., 3] = atlas
 cv2.imwrite(os.path.join(OUT, 'atlas.png'), rgba, [cv2.IMWRITE_PNG_COMPRESSION, 9])
 g = np.array(gaps) if gaps else np.array([0.05])
 meta = dict(pitch=P, gap=dict(median=float(np.median(g)), p10=float(np.percentile(g, 10)), p90=float(np.percentile(g, 90))),
-            glyphs=glyphs, words=wordmap)
+            glyphs=glyphs, words=wordmap, scribbles=scribbles)
 json.dump(meta, open(os.path.join(OUT, 'hand.json'), 'w'), separators=(',', ':'))
+json.dump(sheet_idx, open(os.path.join(W, 'sheet_index.json'), 'w'))
 print('atlas', AW, 'x', AH, 'glyphs', sum(len(v) for v in glyphs.values()), 'chars', len(glyphs), 'words', sum(len(v) for v in wordmap.values()), 'unique words', len(wordmap))
 print('skipped', dict(skipped), 'gap', meta['gap'])
 print('per char:', ' '.join(f'{k}:{len(v)}' for k, v in sorted(glyphs.items())))

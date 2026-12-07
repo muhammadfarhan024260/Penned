@@ -104,14 +104,14 @@ export function parseJSON(src) {
       const before = s.slice(0, pos);
       const line = before.split('\n').length;
       const col = pos - before.lastIndexOf('\n');
-      throw new Error(`${e.message.replace(/ in JSON at position \d+.*/, '')} — line ${line}, column ${col}`);
+      throw new Error(`${e.message.replace(/ in JSON at position \d+.*/, '')}, line ${line}, column ${col}`);
     }
     throw e;
   }
 }
 
 export const TEMPLATE = {
-  _instructions: 'Fill "blocks" in order, top to bottom. Allowed types: heading, paragraph, fields, list, equation, table, spacer, pagebreak. Inline: x^2 or x^{n+1} superscript, H_{2}O subscript, __underline__, ~~scratched out~~. Keep text plain — no markdown headings inside strings.',
+  _instructions: 'Fill "blocks" in order, top to bottom. Allowed types: heading, paragraph, fields, list, equation, table, spacer, pagebreak. Inline: x^2 or x^{n+1} superscript, H_{2}O subscript, __underline__, ~~scratched out~~. Keep text plain, no markdown headings inside strings.',
   date: '07/12/2026',
   blocks: [
     { type: 'heading', level: 1, text: 'Assignment # 01', align: 'center' },

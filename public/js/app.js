@@ -41,8 +41,8 @@ const LIGHT = {
 const DEFAULTS = {
   fontId: 'mine', size: 1.0, widthScale: 1.1, slant: 1.5, tip: -0.45, penWeight: 0.15, tracking: 0.05, wordGap: 1.0,
   ink: '#2b2a72', ink2: '#26222b', penMode: 'mix', inkTexture: 0.6,
-  humanize: 1, letterVar: 1.2, wander: 1.8, slope: 1, spacingVar: 1, marginVar: 1, pressure: 1, corrections: 0,
-  wordMode: false, exportQuality: 'balanced', correctionStyle: 'mix', showThrough: 0.35, tableStyle: 'ledger', rulePen: '#25252b',
+  humanize: 1, letterVar: 0.45, wander: 0.6, slope: 0.4, spacingVar: 0.5, marginVar: 0.5, pressure: 0.6, corrections: 0, calm: 1,
+  wordMode: false, exportQuality: 'balanced', correctionStyle: 'mix', showThrough: 0.35, tableStyle: 'pencil', tableV: 1, rulePen: '#25252b',
   paper: {
     style: 'ruled', header: true, lineGap: 25.6, marginLeft: 30, marginRight: 20, marginBottom: 18, ruleTop: 78, lift: 0.1,
     tone: '#e6e1d6', ruleColor: 'rgba(70,64,56,0.62)', ruleWidth: 1.15, texture: 0.7,
@@ -81,6 +81,8 @@ try {
   }
 } catch { saved = {}; }
 const cfg = deepMerge(clone(DEFAULTS), saved.cfg || {});
+if (saved.cfg && !saved.cfg.tableV) { cfg.tableStyle = 'pencil'; cfg.tableV = 1; }
+if (saved.cfg && !saved.cfg.calm) { for (const k of ['humanize', 'letterVar', 'wander', 'slope', 'spacingVar', 'marginVar', 'pressure']) cfg[k] = DEFAULTS[k]; cfg.calm = 1; }
 if (saved.cfg && !saved.cfg.penMode) { cfg.penMode = 'mix'; if (cfg.ink === '#1c1f3a') cfg.ink = DEFAULTS.ink; }
 cfg.seed = saved.seed ?? ((Math.random() * 1e9) | 0);
 let source = saved.source || 'compose';
@@ -126,12 +128,19 @@ const fontOf = () => allFonts().find((f) => f.id === cfg.fontId) || FONTS[0];
 
 /* ------------------------------------------------------------ toast */
 let toastT;
-function toast(msg) {
+function toast(msg, action) {
   const t = $('#toast');
   t.textContent = msg;
+  t.classList.toggle('has-action', !!action);
+  if (action) {
+    const b = document.createElement('button');
+    b.className = 'toast-act'; b.textContent = action.label;
+    b.addEventListener('click', () => { t.classList.remove('show'); action.run(); });
+    t.appendChild(b);
+  }
   t.classList.add('show');
   clearTimeout(toastT);
-  toastT = setTimeout(() => t.classList.remove('show'), 2400);
+  toastT = setTimeout(() => t.classList.remove('show'), action ? 6000 : 2400);
 }
 
 /* ------------------------------------------------------------ tabs */
@@ -204,11 +213,10 @@ $$('#lightMode button').forEach((b) => b.addEventListener('click', () => {
   syncControls(); persist(); schedule();
 }));
 $('#resetStyle').addEventListener('click', () => {
-  const seed = cfg.seed;
-  Object.keys(cfg).forEach((k) => delete cfg[k]);
-  Object.assign(cfg, clone(DEFAULTS), { seed });
-  syncControls(); persist(); schedule();
-  toast('Style reset');
+  const seed = cfg.seed, before = clone(cfg);
+  const put = (v) => { Object.keys(cfg).forEach((k) => delete cfg[k]); Object.assign(cfg, v); syncControls(); persist(); schedule(); };
+  put(Object.assign(clone(DEFAULTS), { seed }));
+  toast('Style reset to defaults', { label: 'Undo', run: () => { put(before); toast('Style restored'); } });
 });
 
 function buildFontList() {
@@ -266,7 +274,7 @@ function download(name, text, type = 'application/json') {
 $('#dlTemplate').addEventListener('click', () => download('template.json', JSON.stringify(TEMPLATE, null, 2)));
 $('#copyPrompt').addEventListener('click', async () => {
   const text = AI_PROMPT.replace('Schema:', 'Example of a valid document:\n' + JSON.stringify({ ...TEMPLATE, _instructions: undefined }, null, 2) + '\n\nSchema:');
-  try { await navigator.clipboard.writeText(text); toast('AI prompt copied — paste your text after it'); }
+  try { await navigator.clipboard.writeText(text); toast('AI prompt copied. Paste your text after it'); }
   catch { download('ai-prompt.txt', text, 'text/plain'); toast('Prompt downloaded as ai-prompt.txt'); }
 });
 $('#jsonFile').addEventListener('change', async (e) => {
@@ -436,8 +444,9 @@ dropdown($('#penDd'), {
   onChange: (v) => { cfg.penMode = v; persist(); schedule(); },
 });
 dropdown($('#tableDd'), {
-  value: cfg.tableStyle || 'ledger',
+  value: cfg.tableStyle || 'pencil',
   options: [
+    { value: 'pencil', label: 'Pencil grid', hint: 'Full grid ruled in dark pencil, like your register' },
     { value: 'ledger', label: 'Ledger', hint: 'Column lines only, rows on the printed rules' },
     { value: 'box', label: 'Boxed', hint: 'Top line, side borders and a line under the header' },
     { value: 'grid', label: 'Full grid', hint: 'A ruled line under every row' },
@@ -626,7 +635,7 @@ $('#fontFile').addEventListener('change', async (e) => {
     buildFontList();
     pickFont(rec.id);
     drawCompare();
-    toast(`Loaded “${rec.name}” — saved in this browser`);
+    toast(`Loaded “${rec.name}”, saved in this browser`);
   } catch (err) { console.error(err); toast('That font file could not be loaded'); }
 });
 
