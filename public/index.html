@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Penned — Handwriting Studio</title>
+  <meta name="description" content="Turn typed text into realistic handwritten pages on ruled paper, with preview and PDF export." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%236B1E2E'/%3E%3Cpath d='M18 44c8-2 14-12 20-22 2-3 6-4 7-1s-2 6-6 8c-6 4-11 9-13 15' stroke='%23F3E6DF' stroke-width='3.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="css/fonts.css" />
+  <link rel="stylesheet" href="css/app.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="mark" aria-hidden="true">
+        <svg viewBox="0 0 64 64"><path d="M18 44c8-2 14-12 20-22 2-3 6-4 7-1s-2 6-6 8c-6 4-11 9-13 15" /></svg>
+      </span>
+      <span class="word">Penned</span>
+      <span class="tag">Handwriting Studio</span>
+    </div>
+    <div class="top-actions">
+      <button class="btn ghost" id="reshuffle" data-tip="Same text, freshly handwritten">
+        <svg viewBox="0 0 24 24"><path d="M4 7h11l-3-3M20 17H9l3 3M18 7a6 6 0 0 1 1 5M6 17a6 6 0 0 1-1-5" /></svg>
+        Rewrite by hand
+      </button>
+      <button class="btn ghost" id="png" data-tip="Download the page in view as an image">Page as PNG</button>
+      <div class="split">
+        <button class="btn primary" id="export">
+          <svg viewBox="0 0 24 24"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14" /></svg>
+          Export PDF
+        </button>
+        <div id="qualityDd" class="split-dd" data-tip="PDF quality"></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="studio">
+    <aside class="panel">
+      <nav class="tabs" role="tablist">
+        <button role="tab" data-tab="write" class="on">Write</button>
+        <button role="tab" data-tab="json">JSON</button>
+        <button role="tab" data-tab="style">Style</button>
+        <button role="tab" data-tab="match">Match my hand</button>
+      </nav>
+
+      <!-- WRITE -->
+      <section class="tab-body on" data-body="write">
+        <div class="source-switch">
+          <span class="eyebrow">Source</span>
+          <div class="seg" id="sourceSeg">
+            <button data-src="compose" class="on">Write</button>
+            <button data-src="json">JSON</button>
+          </div>
+        </div>
+        <label class="field-label" for="compose">Your text</label>
+        <textarea id="compose" spellcheck="true" class="editor" placeholder="Start writing — or open the formatting guide below…"></textarea>
+        <details class="cheat">
+          <summary><span>Formatting guide</span><svg viewBox="0 0 24 24" class="chev" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+          <dl>
+            <dt>Date: 07/12/2026</dt><dd>first line — fills the printed Date field</dd>
+            <dt># Assignment # 01</dt><dd>centred title</dd>
+            <dt>## Task 01 :-</dt><dd>section label</dd>
+            <dt>@ Name: Ayesha | Class: BSE-5B</dt><dd>label : value pairs on one line</dd>
+            <dt>$ PV = FV / (1 + r)^n</dt><dd>equation · <code>$&gt;</code> right · <code>$^</code> centre</dd>
+            <dt>| A | B |</dt><dd>table rows, first row is the header</dd>
+            <dt>- item &nbsp; 1. item</dt><dd>lists</dd>
+            <dt>x^2 &nbsp; x^{n+1} &nbsp; H_{2}O</dt><dd>super / subscript</dd>
+            <dt>__word__ &nbsp; ~~word~~</dt><dd>underline · scratched-out mistake</dd>
+            <dt>two blank lines</dt><dd>skip a ruled line</dd>
+            <dt>---</dt><dd>new page</dd>
+          </dl>
+        </details>
+      </section>
+
+      <!-- JSON -->
+      <section class="tab-body" data-body="json">
+        <p class="lede">Ask any AI to arrange your text into the template, paste its answer here, preview, then export.</p>
+        <div class="steps">
+          <button class="step" id="dlTemplate"><b>1</b><span>Download template<small>template.json</small></span></button>
+          <button class="step" id="copyPrompt"><b>2</b><span>Copy AI prompt<small>paste your text after it</small></span></button>
+          <label class="step" for="jsonFile" tabindex="0" role="button"><b>3</b><span>Load AI's .json<small>or paste below</small></span></label>
+          <input type="file" id="jsonFile" accept=".json,application/json,.txt" hidden />
+        </div>
+        <label class="field-label" for="json">Document JSON</label>
+        <textarea id="json" spellcheck="false" class="editor mono" placeholder="Paste the JSON your AI returned…"></textarea>
+        <div class="row-end">
+          <span class="msg" id="jsonMsg"></span>
+          <button class="btn primary sm" id="applyJson">Preview JSON</button>
+        </div>
+      </section>
+
+      <!-- STYLE -->
+      <section class="tab-body" data-body="style">
+        <h3 class="group">Handwriting</h3>
+        <div class="fonts" id="fontList"></div>
+
+        <div class="ctl"><label>Size <output data-for="size"></output></label><input type="range" data-key="size" min="0.7" max="1.4" step="0.01" /></div>
+        <div class="ctl"><label>Letter width <output data-for="widthScale"></output></label><input type="range" data-key="widthScale" min="0.8" max="1.4" step="0.01" /></div>
+        <div class="ctl"><label>Slant <output data-for="slant"></output></label><input type="range" data-key="slant" min="-12" max="18" step="0.5" /></div>
+        <div class="ctl"><label>Pen tip <output data-for="tip"></output></label><input type="range" data-key="tip" min="-1" max="1" step="0.05" /></div>
+        <div class="ctl"><label>Line &amp; table ink weight <output data-for="penWeight"></output></label><input type="range" data-key="penWeight" min="0" max="1.6" step="0.05" /></div>
+        <div class="ctl"><label>Letter spacing <output data-for="tracking"></output></label><input type="range" data-key="tracking" min="-1.5" max="2.5" step="0.05" /></div>
+        <div class="ctl"><label>Word gap <output data-for="wordGap"></output></label><input type="range" data-key="wordGap" min="0.6" max="2" step="0.05" /></div>
+
+        <h3 class="group">Ink</h3>
+        <div class="swatches" id="inkSwatches"></div>
+        <div class="ctl row"><label>Pens</label><div id="penDd"></div></div>
+        <div class="ctl"><label>Ballpoint texture <output data-for="inkTexture"></output></label><input type="range" data-key="inkTexture" min="0" max="1.5" step="0.05" /></div>
+
+        <h3 class="group">Human imperfection</h3>
+        <div class="ctl"><label>Overall <output data-for="humanize"></output></label><input type="range" data-key="humanize" min="0" max="1.6" step="0.05" /></div>
+        <div class="ctl"><label>Letter wobble <output data-for="letterVar"></output></label><input type="range" data-key="letterVar" min="0" max="2" step="0.05" /></div>
+        <div class="ctl"><label>Baseline wander <output data-for="wander"></output></label><input type="range" data-key="wander" min="0" max="4" step="0.1" /></div>
+        <div class="ctl"><label>Line slope <output data-for="slope"></output></label><input type="range" data-key="slope" min="0" max="3" step="0.05" /></div>
+        <div class="ctl"><label>Spacing rhythm <output data-for="spacingVar"></output></label><input type="range" data-key="spacingVar" min="0" max="2.5" step="0.05" /></div>
+        <div class="ctl"><label>Margin drift <output data-for="marginVar"></output></label><input type="range" data-key="marginVar" min="0" max="3" step="0.05" /></div>
+        <div class="ctl"><label>Pen pressure <output data-for="pressure"></output></label><input type="range" data-key="pressure" min="0" max="2" step="0.05" /></div>
+        <div class="ctl"><label>Natural corrections <output data-for="corrections"></output></label><input type="range" data-key="corrections" min="0" max="3" step="0.1" /></div>
+        <div class="ctl row"><label>Correction style</label><div id="correctionDd"></div></div>
+        <div class="ctl row"><label>Table style</label><div id="tableDd"></div></div>
+
+        <h3 class="group">Paper</h3>
+        <div class="seg wide" id="paperStyle">
+          <button data-v="ruled">Ruled</button>
+          <button data-v="margin">Margin</button>
+          <button data-v="grid">Grid</button>
+          <button data-v="plain">Plain</button>
+        </div>
+        <label class="check"><input type="checkbox" class="switch" data-key="paper.header" /><span>Register header with “Date ____”</span></label>
+        <div class="ctl"><label>Line spacing <output data-for="paper.lineGap"></output></label><input type="range" data-key="paper.lineGap" min="18" max="34" step="0.2" /></div>
+        <div class="ctl"><label>Left margin <output data-for="paper.marginLeft"></output></label><input type="range" data-key="paper.marginLeft" min="14" max="80" step="1" /></div>
+        <div class="ctl color"><label>Paper tone</label><button id="paperTone"></button></div>
+        <div class="ctl"><label>Paper texture <output data-for="paper.texture"></output></label><input type="range" data-key="paper.texture" min="0" max="1.5" step="0.05" /></div>
+        <div class="ctl"><label>Rule strength <output data-for="paper.ruleWidth"></output></label><input type="range" data-key="paper.ruleWidth" min="0.4" max="2" step="0.05" /></div>
+        <div class="ctl"><label>Show-through from the back <output data-for="showThrough"></output></label><input type="range" data-key="showThrough" min="0" max="1.5" step="0.05" /></div>
+
+        <h3 class="group">Light &amp; camera</h3>
+        <div class="seg wide" id="lightMode">
+          <button data-v="clean">Clean</button>
+          <button data-v="scan">Scanned</button>
+          <button data-v="photo">Phone photo</button>
+        </div>
+        <div class="light-ctls">
+          <div class="ctl"><label>Light direction <output data-for="lighting.angle"></output></label><input type="range" data-key="lighting.angle" min="0" max="359" step="1" /></div>
+          <div class="ctl"><label>Uneven light <output data-for="lighting.intensity"></output></label><input type="range" data-key="lighting.intensity" min="0" max="1.5" step="0.05" /></div>
+          <div class="ctl"><label>Cast shadow <output data-for="lighting.shadow"></output></label><input type="range" data-key="lighting.shadow" min="0" max="1.2" step="0.05" /></div>
+          <div class="ctl"><label>Grain <output data-for="lighting.grain"></output></label><input type="range" data-key="lighting.grain" min="0" max="1.5" step="0.05" /></div>
+          <div class="ctl"><label>Soft focus <output data-for="lighting.blur"></output></label><input type="range" data-key="lighting.blur" min="0" max="2" step="0.05" /></div>
+          <div class="ctl"><label>Page tilt <output data-for="lighting.tilt"></output></label><input type="range" data-key="lighting.tilt" min="0" max="2" step="0.05" /></div>
+          <div class="ctl"><label>Page curve <output data-for="lighting.curve"></output></label><input type="range" data-key="lighting.curve" min="0" max="1.5" step="0.05" /></div>
+          <div class="ctl"><label>Camera angle <output data-for="lighting.perspective"></output></label><input type="range" data-key="lighting.perspective" min="0" max="1.5" step="0.05" /></div>
+          <div class="ctl"><label>Warm colour cast <output data-for="lighting.warmth"></output></label><input type="range" data-key="lighting.warmth" min="0" max="1.5" step="0.05" /></div>
+        </div>
+        <button class="btn ghost sm reset" id="resetStyle">Reset style to defaults</button>
+      </section>
+
+      <!-- MATCH -->
+      <section class="tab-body" data-body="match">
+        <p class="lede">Upload a photo of real handwriting. Penned reads its ink colour, slant and lighting, and lines it up against every handwriting font so you can choose the closest by eye.</p>
+        <label class="drop" for="sampleFile" id="drop" tabindex="0" role="button">
+          <input type="file" id="sampleFile" accept="image/*" hidden />
+          <span class="drop-title">Drop a handwriting photo</span>
+          <span class="drop-sub">JPG or PNG · a close crop of a few lines works best</span>
+        </label>
+        <div id="analysis" class="analysis" hidden>
+          <img id="samplePreview" alt="Uploaded handwriting sample" />
+          <div class="readings" id="readings"></div>
+          <button class="btn primary sm" id="applyAnalysis">Apply ink, slant &amp; lighting</button>
+        </div>
+
+        <h3 class="group">Compare fonts</h3>
+        <input class="text-in" id="compareText" spellcheck="false" autocomplete="off" placeholder="Type a line to compare…" value="Total interest is Rs.33,100. Simple interest would give only" />
+        <div class="compare" id="compare"></div>
+
+        <h3 class="group">Use your own handwriting</h3>
+        <p class="note">For a page that's truly yours, turn your own writing into a font. Print a template from a handwriting-font service such as Calligraphr, fill it in with your pen, and export a <b>.ttf</b> or <b>.otf</b>. Load it here and it's saved in this browser.</p>
+        <label class="btn ghost sm file-btn" for="fontFile" tabindex="0" role="button">Load .ttf / .otf / .woff2</label>
+        <input type="file" id="fontFile" accept=".ttf,.otf,.woff,.woff2" hidden />
+        <label class="check"><input type="checkbox" class="switch" data-key="wordMode" /><span>Keep the font's own letter variants (draw by word)</span></label>
+      </section>
+    </aside>
+
+    <section class="stage">
+      <div class="stage-bar">
+        <span class="count" id="pageCount">—</span>
+        <span class="status" id="status"></span>
+        <div id="zoomDd"></div>
+      </div>
+      <div class="pages" id="pages"></div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="vendor/jspdf.umd.min.js"></script>
+  <script src="vendor/opentype.min.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

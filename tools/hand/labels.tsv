@@ -1,0 +1,1219 @@
+0	?
+1	?
+2	#
+3	#
+4	#
+5	Class
+6	?
+7	#
+8	#
+9	#
+10	?
+11	?
+12	Account
+13	Classification
+14	?
+15	Cash
+16	Asset
+17	?
+18	Bank
+19	Asset
+20	Furniture
+21	Asset
+22	Stationary Inventory
+23	Asset
+24	Office
+25	Supplies
+26	Asset
+27	Accounts
+28	?
+29	Asset
+30	?
+31	Computer
+32	Asset
+33	Accounts
+34	Payable
+35	Liability
+36	Owner's
+37	Capital
+38	?
+39	Drawings
+40	?
+41	?
+42	?
+43	Sales
+44	Revenue
+45	Revenue
+46	increases
+47	?
+48	?
+49	Service
+50	Revenue
+51	?
+52	Revenue
+53	and
+54	?
+55	Rent
+56	Expense
+57	?
+58	Expense
+59	decreases
+60	with expense
+61	Salaries
+62	Expense
+63	Expense
+64	& drawings.
+65	Utilities
+66	Expense
+67	Expense
+68	Advertising
+69	Expense
+70	Expense
+71	Supplies
+72	Expense
+73	Expense
+74	The
+75	Accounting
+76	Equation
+77	is
+78	?
+79	Assets :
+80	Liabilities + Owner's
+81	Equity.
+82	?
+83	?
+84	?
+85	Part
+86	2 :-
+87	?
+88	No.
+89	Effect
+90	Assets
+91	?
+92	?
+93	?
+94	?
+95	?
+96	Assets
+97	+500,000 ; Equity +500,000
+98	500,000
+99	0
+100	500,000
+101	?
+102	Cash
+103	-300,000
+104	?
+105	+300,000
+106	500,000
+107	0
+108	500,000
+109	?
+110	Cash -60,000
+111	?
+112	Furniture +60,000
+113	500,000
+114	0
+115	500,000
+116	?
+117	?
+118	Liabilities
+119	+100,000
+120	600,000
+121	?
+122	?
+123	?
+124	Cash -8,000 ; Supplies
+125	+8,000
+126	600,000
+127	100,000
+128	500,000
+129	?
+130	?
+131	?
+132	-20,000 (expense)
+133	580,000
+134	100,000
+135	?
+136	7
+137	?
+138	?
+139	560,000
+140	?
+141	8
+142	Assets
+143	+30,000
+144	?
+145	+30,000 (Revenue)
+146	690,000
+147	100,000
+148	590,000
+149	?
+150	9
+151	Cash
+152	?
+153	+40,000
+154	690,000
+155	100,000
+156	590,000
+157	?
+158	10
+159	?
+160	650,000
+161	60,000
+162	590,000
+163	?
+164	11
+165	Cash
+166	+15,000 ;
+167	Recievable -15,000
+168	650,000
+169	60,000
+170	590,000
+171	?
+172	12
+173	Assets
+174	-12,000 ;
+175	?
+176	-12,000 (expense)
+177	638,000
+178	60,000
+179	578,000
+180	?
+181	13
+182	60,000
+183	588,000
+184	14
+185	Assets
+186	-5,000 ;
+187	Equity
+188	-5000 (expense)
+189	643,000
+190	60,000
+191	583,000
+192	15
+193	Bank
+194	-45,000 ; Computer +45,000
+195	643,000
+196	?
+197	583,000
+198	?
+199	16
+200	Cash
+201	+10,000 ; Recievable -10,000
+202	643,000
+203	60,000
+204	583,000
+205	?
+206	17
+207	Assets
+208	?
+209	635,000
+210	60,000
+211	?
+212	18
+213	?
+214	(Expense)
+215	629,000
+216	?
+217	?
+218	?
+219	Assets
+220	?
+221	?
+222	-20,000
+223	609,000
+224	40,000
+225	569,000
+226	?
+227	20
+228	Supplies
+229	-3000
+230	; Equity -3,000
+231	(expense)
+232	606,000
+233	40,000
+234	?
+235	?
+236	?
+237	?
+238	?
+239	?
+240	?
+241	Part
+242	:03
+243	?
+244	Date
+245	Account Title
+246	&
+247	Descriptions
+248	Dr(Rs.)
+249	Cr(Rs.)
+250	500,000
+251	?
+252	?
+253	Jan 1
+254	Cash
+255	500,000
+256	?
+257	Owner's
+258	Capital
+259	?
+260	(owner
+261	invested
+262	Cash)
+263	?
+264	Jan 2
+265	Bank
+266	300,000
+267	?
+268	Cash
+269	300,000
+270	(Cash Deposited into
+271	bank)
+272	?
+273	Jan 3
+274	Furniture
+275	60,000
+276	?
+277	?
+278	Cash
+279	60,000
+280	(Furniture
+281	bought
+282	for cash)
+283	?
+284	Jan 4
+285	Stationery
+286	?
+287	100,000
+288	Accounts
+289	?
+290	?
+291	100,000
+292	?
+293	?
+294	Jan
+295	5
+296	Office
+297	Supplies
+298	8,000
+299	Cash
+300	8,000
+301	(office
+302	Supplies
+303	bought
+304	for cash)
+305	Jan 6
+306	?
+307	Rent
+308	Expense
+309	?
+310	20,000
+311	?
+312	Cash
+313	20,000
+314	(January
+315	shop
+316	rent paid)
+317	Jan
+318	8
+319	Cash
+320	?
+321	80,000
+322	Sales
+323	Revenue
+324	80,000
+325	(cash
+326	sale)
+327	?
+328	?
+329	?
+330	?
+331	Jan
+332	10
+333	Accounts Recievable
+334	?
+335	30,000
+336	?
+337	Sales
+338	Revenue
+339	30,000
+340	(credit sales)
+341	?
+342	Jan 11
+343	Stationary
+344	Inventory
+345	?
+346	Cash
+347	40,000
+348	?
+349	(Inventory bought
+350	for
+351	cash)
+352	Jan
+353	12
+354	Accounts
+355	Payable
+356	40,000
+357	?
+358	Cash
+359	40,000
+360	?
+361	(Paid
+362	ABC Supplies)
+363	Jan
+364	14
+365	Cash
+366	15,000
+367	Accounts
+368	Recievable
+369	15,000
+370	?
+371	(collected from school)
+372	?
+373	Jan
+374	15
+375	Salaries
+376	Expense
+377	12,000
+378	?
+379	Cash
+380	12,000
+381	?
+382	(Salaries
+383	Paid)
+384	?
+385	Jan
+386	17
+387	Accounts
+388	Recievable
+389	10,000
+390	?
+391	Service
+392	Revenue
+393	10,000
+394	(services
+395	provided on credit)
+396	?
+397	Jan
+398	18
+399	Utilities
+400	Expense
+401	5,000
+402	?
+403	Cash
+404	5,000
+405	?
+406	(electricity
+407	&
+408	utilities paid)
+409	?
+410	?
+411	Jan
+412	20
+413	Computer
+414	45,000
+415	?
+416	Bank
+417	45,000
+418	?
+419	(Computer
+420	bought through bank)
+421	?
+422	Jan
+423	22
+424	Cash
+425	10,000
+426	?
+427	Accounts
+428	Recievable
+429	?
+430	(collected
+431	?
+432	?
+433	Jan
+434	24
+435	?
+436	?
+437	?
+438	(Owner's
+439	personal withdrawal)
+440	Jan
+441	26
+442	Advertising
+443	Expense
+444	?
+445	Bank
+446	?
+447	?
+448	through bank)
+449	Jan
+450	28
+451	Accounts Payable
+452	?
+453	Cash
+454	?
+455	(Further
+456	payment to
+457	ABC Supplies)
+458	?
+459	Jan
+460	31
+461	Supplies
+462	Expense
+463	3,000
+464	?
+465	Supplies
+466	3,000
+467	(office
+468	supplies
+469	consumed)
+470	Total
+471	?
+472	1312,000
+473	1312,000
+474	Part
+475	4 :-
+476	Stationary Inventory
+477	Accounts Payable
+478	Jan 11
+479	40,000
+480	Jan
+481	28
+482	20,000
+483	Jan 4
+484	100,000
+485	Jan 12
+486	40,000
+487	Jan 4
+488	100,000
+489	Balance :
+490	140,000 Dr
+491	Balance : 40,000 Cr
+492	Sales
+493	Revenue
+494	Accounts Recievables
+495	Jan 8
+496	80,000
+497	Jan
+498	10
+499	30,000
+500	Jan 14
+501	15,000
+502	Jan 10
+503	30,000
+504	Jan
+505	17
+506	10,000
+507	Jan
+508	22
+509	10,000
+510	?
+511	Balance : 110,000 Cr
+512	?
+513	?
+514	Cash
+515	Bank
+516	Jan 1
+517	500,000
+518	Jan 2
+519	300,000
+520	Jan 2
+521	300,000
+522	Jan 20
+523	45,000
+524	?
+525	Jan 8
+526	80,000
+527	Jan 3
+528	60,000
+529	Jan 26
+530	6000
+531	?
+532	Jan 14
+533	15,000
+534	Jan 5
+535	8,000
+536	?
+537	?
+538	Jan 22
+539	10,000
+540	Jan 6
+541	20,000
+542	?
+543	Jan 11
+544	40,000
+545	Office
+546	Supplies
+547	Jan 12 40,000
+548	Jan 5
+549	8,000
+550	?
+551	Jan 15
+552	12,000
+553	Balance : 8,000 Dr
+554	?
+555	Jan
+556	18
+557	5,000
+558	?
+559	?
+560	Jan 24
+561	8,000
+562	Furniture
+563	?
+564	Jan 28
+565	20,000
+566	Jan 3
+567	60,000
+568	?
+569	Balance : 92000 Dr
+570	Balance : 60,000 Dr
+571	?
+572	?
+573	Utilities
+574	Expense
+575	Advertising
+576	Expense
+577	Jan 18
+578	5,000
+579	Jan 26
+580	6,000
+581	?
+582	?
+583	Balance : 6,000
+584	Dr
+585	?
+586	Salary
+587	Expense
+588	?
+589	?
+590	Jan 15
+591	?
+592	Jan 6
+593	20,000
+594	Balance : 12000 Dr
+595	Balance : 20,000 Dr
+596	?
+597	?
+598	Service
+599	Revenue
+600	Drawings
+601	?
+602	10,000
+603	Jan 24
+604	8,000
+605	?
+606	Balance : 10,000 Cr
+607	Balance : 8,000 Dr
+608	?
+609	Computer
+610	Supplies
+611	Expense
+612	0
+613	?
+614	Capital
+615	?
+616	?
+617	45,000
+618	Jan 1
+619	?
+620	?
+621	Balance : 3000 Dr
+622	?
+623	Balance : 500,000 Cr
+624	?
+625	?
+626	Store
+627	Part :05
+628	?
+629	Trial Balance
+630	?
+631	?
+632	at January
+633	31, 2026
+634	?
+635	Account
+636	Title
+637	Debit(Rs.)
+638	Credit(Rs.)
+639	?
+640	?
+641	Cash
+642	92,000
+643	Bank
+644	249,000
+645	?
+646	Accounts
+647	Recievable
+648	?
+649	?
+650	140,000
+651	?
+652	Office
+653	?
+654	?
+655	?
+656	?
+657	Furniture
+658	60,000
+659	?
+660	Computer
+661	45,000
+662	?
+663	Accounts
+664	?
+665	?
+666	40,000
+667	?
+668	Owner's
+669	500,000
+670	?
+671	?
+672	8,000
+673	?
+674	Service Revenue
+675	?
+676	10,000
+677	?
+678	Sale Revenue
+679	110,000
+680	?
+681	Rent Expense
+682	?
+683	?
+684	Salaries
+685	Expense
+686	12,000
+687	?
+688	?
+689	Utilities
+690	Expense
+691	?
+692	5,000
+693	?
+694	?
+695	Advertising
+696	Expense
+697	6,000
+698	?
+699	?
+700	?
+701	Total
+702	?
+703	?
+704	?
+705	?
+706	?
+707	?
+708	?
+709	?
+710	?
+711	Part
+712	6 :-
+713	?
+714	Date
+715	?
+716	Description
+717	?
+718	Dr
+719	(Rs.)
+720	?
+721	?
+722	?
+723	Jan
+724	31
+725	Supplies
+726	Expense
+727	3,000
+728	?
+729	Office Supplies
+730	3,000
+731	?
+732	(office
+733	Supplies
+734	consumed)
+735	?
+736	Total
+737	3,000
+738	3,000
+739	?
+740	?
+741	Jan 31
+742	Balance : 5,000
+743	Balance : 3,000
+744	?
+745	Bright
+746	?
+747	Store
+748	?
+749	Adjusted Trial
+750	?
+751	As
+752	at
+753	January
+754	31, 2026
+755	Account
+756	Title
+757	?
+758	?
+759	Cash
+760	92,000
+761	Bank
+762	249,000
+763	Accounts
+764	Recievable
+765	15,000
+766	?
+767	140,000
+768	?
+769	Office
+770	Supplies
+771	5,000
+772	Furniture
+773	60,000
+774	Computer
+775	45,000
+776	?
+777	Accounts
+778	Payable
+779	40,000
+780	?
+781	?
+782	?
+783	?
+784	?
+785	Bright
+786	Stationery
+787	Store
+788	Statement
+789	of
+790	Financial
+791	Position
+792	?
+793	As
+794	of
+795	January
+796	31 2026
+797	?
+798	?
+799	Rs.
+800	Rs.
+801	?
+802	Assets
+803	?
+804	Cash
+805	92,000
+806	?
+807	Bank
+808	249,000
+809	?
+810	Accounts
+811	Recievable
+812	15,000
+813	?
+814	Stationery
+815	inventory
+816	140,000
+817	?
+818	Office
+819	Supplies
+820	5,000
+821	?
+822	Furniture
+823	60,000
+824	?
+825	Computer
+826	45,000
+827	?
+828	Total
+829	Assets :-
+830	606,000
+831	?
+832	?
+833	Liabilities
+834	?
+835	Accounts
+836	?
+837	40,000
+838	?
+839	Total
+840	Liabilities
+841	?
+842	?
+843	?
+844	Owner's
+845	?
+846	?
+847	Owner's
+848	500,000
+849	?
+850	Add : Net
+851	Profit
+852	74,000
+853	?
+854	?
+855	(8,000)
+856	?
+857	?
+858	Total Owner's
+859	Equity
+860	566,000
+861	?
+862	?
+863	?
+864	Total
+865	Liabilities + Owners Equity :-
+866	606,000
+867	?
+868	?
+869	?
+870	?
+871	Part
+872	8 :-
+873	?
+874	?
+875	Store
+876	earned
+877	a
+878	net profit
+879	of
+880	Rs.74,000
+881	in
+882	its
+883	first
+884	?
+885	?
+886	?
+887	was
+888	Rs 120,000
+889	&
+890	expenses
+891	were
+892	46,000
+893	?
+894	Assets
+895	are
+896	Rs. 606,000
+897	?
+898	in
+899	cash,
+900	Rs 249,000
+901	in
+902	bank
+903	and
+904	has
+905	Rs
+906	15,000
+907	in
+908	recievables
+909	&
+910	40,000
+911	outstanding
+912	supplier payments.
+913	Owner's
+914	Equity
+915	?
+916	566,000
+917	?
+918	and
+919	since
+920	the
+921	assets
+922	&
+923	sum
+924	of
+925	liabilities
+926	and
+927	equity
+928	are
+929	same
+930	so financial
+931	statement
+932	is
+933	balanced.
+934	#
+935	#
+936	#
+937	?
+938	Task
+939	01
+940	?
+941	FV
+942	100000
+943	×
+944	?
+945	?
+946	FV
+947	= PV
+948	×
+949	(1+r)^n
+950	Year
+951	Opening
+952	Balance
+953	(Rs.)
+954	Interest
+955	at
+956	10%.
+957	(Rs.)
+958	Closing
+959	Balance (Rs.)
+960	?
+961	?
+962	?
+963	1
+964	100,000
+965	10,000
+966	110,000
+967	3
+968	121
+969	?
+970	12,100
+971	133,100
+972	2
+973	110,000
+974	11,000
+975	121,000
+976	Total
+977	interest
+978	is
+979	Rs.33,100
+980	Simple
+981	interest
+982	would
+983	give
+984	so
+985	compounding
+986	adds
+987	Rs.3,100
+988	(interest
+989	earned
+990	on
+991	interest).
+992	?
+993	stays
+994	at
+995	Rs
+996	100,000
+997	&
+998	loses
+999	purchasing
+1000	power
+1001	to
+1002	inflation
+1003	?
+1004	Task
+1005	02 :-
+1006	PV
+1007	150,000
+1008	÷
+1009	?
+1010	150,000 ÷
+1011	1.331
+1012	=
+1013	Rs
+1014	112,
+1015	697.22
+1016	∵
+1017	PV =
+1018	FV
+1019	÷
+1020	(1+r)^n
+1021	?
+1022	of
+1023	Rs.
+1024	150,000
+1025	to
+1026	be
+1027	recieved
+1028	after
+1029	three
+1030	years
+1031	is
+1032	approx
+1033	Rs
+1034	112,698
+1035	when
+1036	discounted
+1037	at
+1038	10%.
+1039	annually
+1040	?
+1041	?
+1042	?
+1043	?
+1044	?
+1045	The
+1046	present value
+1047	of
+1048	option C
+1049	is
+1050	PV
+1051	?
+1052	112,697
+1053	.97
+1054	?
+1055	money
+1056	available
+1057	?
+1058	is
+1059	current
+1060	amount
+1061	= Rs. 100,000
+1062	and
+1063	the
+1064	difference
+1065	is
+1066	?
+1067	?
+1068	12697.97
+1069	Since
+1070	the
+1071	present
+1072	value
+1073	of
+1074	Rs.
+1075	150,000
+1076	is
+1077	greater
+1078	than
+1079	Rs 100,000
+1080	?
+1081	C provides
+1082	a higher
+1083	financial
+1084	value.
+1085	?
+1086	?
+1087	?
+1088	?
+1089	: 04
+1090	?
+1091	Value
+1092	(PV)
+1093	?
+1094	is
+1095	what
+1096	a
+1097	future
+1098	amount
+1099	is
+1100	worth
+1101	?
+1102	?
+1103	backward
+1104	by
+1105	discounting
+1106	?
+1107	150,000
+1108	in
+1109	3
+1110	years
+1111	is
+1112	?
+1113	Rs
+1114	now.
+1115	?
+1116	Future
+1117	Value
+1118	(FV)
+1119	?
+1120	is
+1121	what
+1122	?
+1123	?
+1124	will
+1125	be
+1126	worth
+1127	later
+1128	after
+1129	moves
+1130	money
+1131	?
+1132	by
+1133	?
+1134	?
+1135	?
+1136	000
+1137	becomes
+1138	00
+1139	Task
+1140	0
+1141	5 :-
+1142	Option
+1143	C
+1144	is
+1145	recommended
+1146	It
+1147	has
+1148	?
+1149	?
+1150	value
+1151	and
+1152	the
+1153	highest
+1154	amount
+1155	after
+1156	3
+1157	years.
+1158	Option
+1159	B
+1160	?
+1161	?
+1162	&
+1163	option
+1164	A
+1165	is
+1166	last
+1167	because it
+1168	earns
+1169	?
+1170	Limitations :-
+1171	?
+1172	Risk
+1173	: The
+1174	?
+1175	150,000
+1176	m
+1177	not
+1178	be
+1179	paid
+1180	?
+1181	may be
+1182	delayed
+1183	?
+1184	The
+1185	m
+1186	for
+1187	3 years
+1188	Discount
+1189	Rate :-
+1190	rose
+1191	above
+1192	about
+1193	14.47%.
+1194	?
+1195	C
+1196	would
+1197	no
+1198	win.
+1199	?
+1200	?
+1201	are
+1202	?
+1203	inflation
+1204	reduces
+1205	the real
+1206	value
+1207	of
+1208	Rs
+1209	150,000
+1210	?
+1211	&
+1212	?
+1213	are
+1214	ignored
+1215	&
+1216	could
+1217	?
+1218	returns.
