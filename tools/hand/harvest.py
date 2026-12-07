@@ -113,10 +113,30 @@ for w in words:
         if rc: wimg[:, wimg.shape[1] - rc:] = 0
         nz = np.nonzero((wimg > 0).any(0))[0]
         if len(nz): wimg = wimg[:, nz.min():nz.max() + 1]; box = (box[0] + nz.min(), box[1], box[0] + nz.max() + 1, box[3])
+    cutrow = int(base - box[1] + pitch * 0.06)
+    if not any(c in t for c in 'gjpqyf(),;_Q') and 0 < cutrow < wimg.shape[0]:
+        wimg[cutrow:] = 0          # nothing of a word without descenders hangs below the line: it is underline
+    elif 0 < cutrow < wimg.shape[0]:
+        below = (wimg[cutrow:] > 60)
+        runs = below.any(0).sum()
+        if below.sum(1).max(initial=0) > wimg.shape[1] * 0.4: wimg = wimg * 0; skipped['underlined'] += 1
+    underlined = False
+    if not any(c in t for c in 'gjpqyf(),;_Q') and wimg.any():
+        on_ = wimg > 60
+        cols = np.nonzero(on_.any(0))[0]
+        bot = np.array([np.nonzero(on_[:, c_])[0].max() for c_ in cols])
+        mb = np.median(bot)
+        # an underline is a long, dead-flat bottom edge at or below the letters' baseline
+        tol = max(1.0, pitch * 0.02); best = 0; q0 = 0
+        for q in range(1, len(bot) + 1):
+            if q == len(bot) or abs(bot[q] - bot[q0]) > tol or cols[q] - cols[q - 1] > 1:
+                if q - q0 > best and bot[q0:q].mean() >= mb - tol: best = q - q0
+                q0 = q
+        if best > pitch * 0.4: underlined = True
     rowfill = ((wimg > 60).sum(1) / max(1, wimg.shape[1])).max()
     desc = any(c in t for c in 'gjpqy')
     clipped = desc and (box[3] - base) < pitch * 0.22   # descender lost to a removed rule
-    if rowfill < 0.62 and not clipped:
+    if rowfill < 0.62 and not clipped and wimg.any() and not underlined:
         word_items.append(dict(text=t, img=norm(wimg), top=(box[1] - base) / pitch))
     else: skipped['ruled/clipped'] = skipped.get('ruled/clipped', 0) + 1
     # letters: merge components that overlap horizontally (dots, crossbars, accents)
@@ -179,7 +199,7 @@ for w in words:
         if lp: a_[:, :lp] *= np.linspace(0, 1, lp, endpoint=False)[None, :]
         if rp: a_[:, a_.shape[1] - rp:] *= np.linspace(1, 0, rp)[None, :]
         k_ = P / pitch
-        glyph_items.append(dict(ch=ch, img=norm(a_.astype(np.uint8)), top=(b[1] - base) / pitch, cut=wascut, lp=round(lp * k_), rp=round(rp * k_)))
+        glyph_items.append(dict(ch=ch, img=norm(a_.astype(np.uint8)), top=(b[1] - base) / pitch, cut=wascut, lp=round(lp * k_), rp=round(rp * k_), first=(i == 0 and not wascut and (ch.isupper() or ch in '/%#?'))))
         if i + 1 < len(pieces) and pieces[i + 1] and ' ' not in t:
             gaps.append((pieces[i + 1][1] - xb) / pitch)
 
@@ -211,19 +231,24 @@ glyph_items = [g for g, sc in zip(orig, score) if ok(g) and sc >= (5 if g.get('c
 have = collections.Counter(g['ch'] for g in glyph_items)
 for ch in set(g['ch'] for g in orig):
     if have[ch] >= 6: continue
-    cand = sorted([(sc + (2 if not g.get('cut') else 0), k) for k, (g, sc) in enumerate(zip(orig, score)) if g['ch'] == ch and ok(g) and sc >= 2], reverse=True)
+    cand = sorted([(sc + (2 if not g.get('cut') else 0), k) for k, (g, sc) in enumerate(zip(orig, score)) if g['ch'] == ch and ok(g) and (sc >= 2 or g.get('first'))], reverse=True)
     for _, k in cand[:6 - have[ch]]: glyph_items.append(orig[k])
 print('letters kept', len(glyph_items), 'of', len(orig))
 # keep the 30 most consistent samples per character, then apply manual rejects from review
 sc_of = {id(g): sc + (4 if not g.get('cut') else 0) for g, sc in zip(orig, score)}
 byc = collections.defaultdict(list)
 for g_ in glyph_items: byc[g_['ch']].append(g_)
-import hashlib
-gkey = lambda g_: hashlib.md5(g_['img'].tobytes()).hexdigest()[:10]
-rejk = set(json.load(open(os.path.join(H, 'reject_keys.json')))) if os.path.exists(os.path.join(H, 'reject_keys.json')) else set()
 rej = {}
 glyph_items = []
 review = []
+import hashlib
+gkey = lambda g_: hashlib.md5(g_['img'].tobytes()).hexdigest()[:10]
+rejk = set(json.load(open(os.path.join(H, 'reject_keys.json')))) if os.path.exists(os.path.join(H, 'reject_keys.json')) else set()
+# a letter sliced out of joined writing can lose a stroke (n -> r, b -> t): use whole letters when there are enough
+for ch in list(byc):
+    byc[ch] = [g_ for g_ in byc[ch] if gkey(g_) not in rejk]
+    whole = [g_ for g_ in byc[ch] if not g_.get('cut')]
+    if len(whole) >= 3: byc[ch] = whole
 for ch in sorted(byc):
     lst = sorted(byc[ch], key=lambda g_: -sc_of[id(g_)])[:30]
     lst = [g_ for g_ in sorted(byc[ch], key=lambda g_: -sc_of[id(g_)]) if gkey(g_) not in rejk][:30]

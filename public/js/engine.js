@@ -200,7 +200,7 @@ export function layout(doc, cfg, measureCtx) {
   // the writer's own hand: real word and letter sprites cut from their pages
   const HM = S.hand && !S.wordMode ? S.hand : null;
   // capitals/letters never captured, built from the writer's own strokes the way they print them
-  const ALIAS = { I: [['J', 1, 0, 0]], K: [['k', 1.12, 0, 0]], U: [['u', 1.4, 0, 0]], X: [['x', 1.4, 0, 0]], M: [['m', 1.3, 0, 0]],
+  const ALIAS = { I: [['l', 1, 0, 0]], K: [['k', 1.12, 0, 0]], U: [['u', 1.4, 0, 0]], X: [['x', 1.4, 0, 0]], M: [['m', 1.3, 0, 0]],
     N: [['n', 1.35, 0, 0]], j: [['J', 0.85, 0, 0.18]], w: [['u', 1, 0, 0], ['u', 1, 0.62, 0]], W: [['u', 1.35, 0, 0], ['u', 1.35, 0.62, 0]],
     T: [['l', 1.02, 0.18, 0], ['-', 1.35, 0, -0.55]] };
   const hasHand = (c) => !!HM.glyphs[c] || (ALIAS[c] && ALIAS[c].every(([b]) => HM.glyphs[b]));
@@ -433,7 +433,7 @@ export function layout(doc, cfg, measureCtx) {
         if (!p) return;
         if (/^\s+$/.test(p)) { out.push({ space: true }); return; }
         // a whole phrase written wrong, painted out in one long sweep, then written again
-        if (!narrow && !run.strike && !run.sup && !run.sub && S.corrections > 0 && S.correctionStyle !== 'scribble' && rnd() < S.corrections * 0.006) {
+        if (!narrow && !run.strike && !run.sup && !run.sub && S.corrections > 0 && S.correctionStyle !== 'scribble' && rnd() < 0) { // phrase wipes disabled
           const words = parts.slice(pi).filter((q) => q && !/^\s+$/.test(q)).slice(0, 2 + Math.floor(rnd() * 4));
           if (words.length >= 2) {
             let ph = null;
@@ -445,7 +445,7 @@ export function layout(doc, cfg, measureCtx) {
           }
         }
         // natural correction: occasionally start a word, scratch it, rewrite
-        if (!run.strike && !run.sup && !run.sub && p.length > 3 && rnd() < S.corrections * 0.035) {
+        if (!run.strike && !run.sup && !run.sub && p.length > 3 && rnd() < S.corrections * 0.02) {
           if (useWhitener()) {
             const wrong = shapeWord(misspell(p), run, mul);
             const right = shapeWord(p, run, mul);
@@ -944,7 +944,7 @@ function drawWhiteout(c, o, photo) {
   mc.scale(SCALE, SCALE); mc.translate(pad - x1, pad - yT);
   if (_whiteImg && _whiteRecs) {
     // the writer's own dabs: one stretched blob, or a few overlapping ones along a long word
-    const n = Math.max(1, Math.round(bw / (bh * (2.2 + r() * 2.2))));
+    const n = Math.max(1, Math.ceil(bw / (bh * (1.6 + r() * 1.4))));
     const seg = bw / n;
     for (let i = 0; i < n; i++) {
       const want = (seg * 1.25) / bh;
@@ -955,8 +955,11 @@ function drawWhiteout(c, o, photo) {
         if (d < bd) { bd = d; best = rec; }
       }
       const [sx, sy, sw, sh] = best;
-      const dw = seg * (1.15 + r() * 0.3) + (i === 0 || i === n - 1 ? 1.5 : 0);
-      const dh = bh * (0.95 + r() * 0.3);
+      let dw = seg * (1.15 + r() * 0.3) + (i === 0 || i === n - 1 ? 1.5 : 0);
+      let dh = bh * (0.95 + r() * 0.3);
+      const nat = sw / sh;
+      if (dw / dh > nat * 1.5) dh = dw / (nat * 1.5);
+      if (dw / dh < nat / 1.5) dw = dh * nat / 1.5;
       const cx = x1 + seg * (i + 0.5) + tri(r) * seg * 0.08, cy = (yT + yB) / 2 + tri(r) * bh * 0.08;
       mc.save(); mc.translate(cx, cy); mc.rotate(tri(r) * 0.06);
       if (r() < 0.5) mc.scale(-1, 1);
@@ -970,7 +973,6 @@ function drawWhiteout(c, o, photo) {
     mc.beginPath(); mc.ellipse((x1 + x2) / 2, (yT + yB) / 2, bw / 2 + 1, bh / 2, 0, 0, Math.PI * 2); mc.fill();
   }
   // fluid is opaque where it pooled: densify the mask so the word underneath is hidden, edges stay soft
-  mc.save(); mc.setTransform(1, 0, 0, 1, 0, 0); mc.drawImage(m, 0, 0); mc.drawImage(m, 0, 0); mc.restore();
   // tint the mask to dried fluid, with brush streaks and pooled thicker spots
   mc.globalCompositeOperation = 'source-in';
   mc.fillStyle = `rgb(${247 + Math.round(r() * 6)},${245 + Math.round(r() * 6)},${238 + Math.round(r() * 8)})`;
